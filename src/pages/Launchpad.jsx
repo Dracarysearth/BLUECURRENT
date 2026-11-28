@@ -9,6 +9,7 @@ import {
   discoverRecentLaunches,
   executeCurveMigration,
   executeCurveSwap,
+  executeFinalCurveFill,
   formatCurveAmount,
   inspectCurve,
   previewNewConfig,
@@ -102,7 +103,7 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
   };
 
   const submitTrade = async () => {
-    if (!snapshot || !walletAddress || walletChainId !== 91342) return;
+    if (!snapshot || !walletAddress || walletChainId !== 91342 || quote?.kind === 'graduation-boundary') return;
     setBusy(true);
     setError('');
     setMessage('');
@@ -123,6 +124,26 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
     } finally {
       setBusy(false);
     }
+  };
+
+  const submitFinalFill = async () => {
+    if (!snapshot || !walletAddress || walletChainId !== 91342 || side !== 'buy' || quote?.kind !== 'graduation-boundary') return;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const result = await executeFinalCurveFill(snapshot, amount, walletAddress);
+      if (result.status === 'reverted') {
+        setMessage('Final-fill transaction reverted. The curve was not advanced by this transaction.');
+      } else {
+        setMessage('Final fill confirmed. Consumed ' + formatCurveAmount(result.consumedAmountIn, result.quoteDecimals) + ' ' + result.quoteSymbol +
+          '; unused input refunded: ' + formatCurveAmount(result.amountLeft, result.quoteDecimals) + ' ' + result.quoteSymbol +
+          '; output: ' + formatCurveAmount(result.amountOut, result.baseDecimals) + ' ' + result.baseSymbol +
+          '. Transaction ' + result.hash);
+        setQuote(null);
+        await loadCurve(snapshot.curveAddress);
+      }
+    } catch (cause) {
+      setError(cause?.shortMessage || cause?.message || 'Final fill failed before confirmation.');
+    } finally { setBusy(false); }
   };
 
   const migrate = async () => {
@@ -388,13 +409,19 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
               </Field>
               <div className="curve-trade-actions">
                 <Button variant="secondary" onClick={requestQuote} disabled={busy || !amount} icon="calculator">Get Quote</Button>
-                <Button onClick={submitTrade} disabled={busy || !canTrade} icon="wallet">{busy ? 'Processing…' : 'Trade with Wallet'}</Button>
+                <Button onClick={submitTrade} disabled={busy || !canTrade || quote?.kind === 'graduation-boundary'} icon="wallet">{busy ? 'Processing…' : 'Trade with Wallet'}</Button>
               </div>
               {quote && (
                 <div className="quote-result">
-                  <span>SDK Expected Output · Block {quote.blockNumber}</span>
+                  <span>SDK {quote.kind === 'graduation-boundary' ? 'Graduation-Boundary Quote' : 'Expected Output'} · Block {quote.blockNumber}</span>
                   <strong>{formatCurveAmount(quote.amountOut, quote.outputDecimals)} {quote.outputSymbol}</strong>
-                  <small>Input {formatCurveAmount(quote.amountIn, quote.inputDecimals)} {quote.inputSymbol} · Fee {formatCurveAmount(quote.fee, quote.inputDecimals)} {quote.inputSymbol}</small>
+                  <small>Input {formatCurveAmount(quote.amountIn, quote.inputDecimals)} {quote.inputSymbol} · Fee {formatCurveAmount(quote.fee, quote.inputDecimals)} {quote.inputSymbol}{quote.amountLeft > 0n ? ' · Unused input ' + formatCurveAmount(quote.amountLeft, quote.inputDecimals) + ' ' + quote.inputSymbol : ''}</small>
+                </div>
+              )}
+              {quote?.kind === 'graduation-boundary' && (
+                <div className="final-fill-panel">
+                  <div className="inline-warning">This buy reaches the Graduation boundary. The input amount is a maximum; the contract may consume less and refund the unused quote asset. Final fill and migration are separate transactions.</div>
+                  <Button block onClick={submitFinalFill} disabled={busy || !canTrade || side !== 'buy'}>Execute Final Fill & Verify Refund</Button>
                 </div>
               )}
               {!walletAddress && <Button block variant="secondary" onClick={onConnect}>Connect Wallet to Trade</Button>}
