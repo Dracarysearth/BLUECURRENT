@@ -2023,8 +2023,8 @@ select:focus-visible, textarea:focus-visible {
   .curve-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
-  .workspace-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .workspace-tabs button { padding: 0 8px; font-size: 12px; }
+  .workspace-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .workspace-tabs button { padding: 0 5px; font-size: 10px; gap: 5px; }
   .curve-address-form { grid-template-columns: minmax(0, 1fr); }
   .curve-address-form > button { width: 100%; }
   .curve-summary-card { padding: 11px; }
