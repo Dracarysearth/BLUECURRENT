@@ -5,7 +5,7 @@ let activeProvider = null;
 let userDisconnected = false;
 let walletConnectProviderPromise = null;
 const walletConnectProjectId = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID?.trim();
-const rpcUrl = deployment.chain.rpcUrls?.[0];
+const rpcUrl = ammoraChain.rpcUrls.default.http[0];
 
 async function getWalletConnectProvider() {
   if (!walletConnectProjectId) {
