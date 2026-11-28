@@ -30,10 +30,10 @@ export async function connectWallet() {
   return snapshot;
 }
 
-export function createConnectedWalletClient() {
+export function createConnectedWalletClient(account) {
   const provider = getInjectedProvider();
   if (!provider) throw new Error('MetaMask provider is unavailable.');
-  return createWalletClient({ chain: ammoraChain, transport: custom(provider) });
+  return createWalletClient({ ...(account ? { account } : {}), chain: ammoraChain, transport: custom(provider) });
 }
 
 export async function switchToGiwaSepolia() {
