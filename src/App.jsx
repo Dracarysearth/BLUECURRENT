@@ -53,9 +53,9 @@ export default function App() {
   const [studioNotice, setStudioNotice] = useState('');
   const [previewError, setPreviewError] = useState('');
   const [toast, setToast] = useState('');
+  const [activityStorageWarning, setActivityStorageWarning] = useState(false);
 
-  useEffect(() => { persistDrafts(drafts); }, [drafts]);
-  useEffect(() => { persistActivity(activities); }, [activities]);
+  useEffect(() => { setActivityStorageWarning(!persistActivity(activities)); }, [activities]);
 
   const notify = useCallback((message) => {
     setToast(message);
@@ -74,11 +74,20 @@ export default function App() {
       setWalletChainId(snapshot.chainId);
     }).catch(() => undefined);
 
+    const invalidateWalletBoundReview = () => {
+      setConfigReview(null);
+      setPendingLaunch(null);
+      setDeployResult(null);
+      setPreviewError('');
+      setStudioNotice('Wallet account or network changed. Re-inspect the Config and prepare a new transaction.');
+    };
     const onAccountsChanged = (accounts) => {
       setWalletAddress(Array.isArray(accounts) && accounts[0] ? accounts[0] : null);
+      invalidateWalletBoundReview();
     };
     const onChainChanged = (chainHex) => {
       setWalletChainId(Number.parseInt(chainHex, 16));
+      invalidateWalletBoundReview();
     };
     provider.on?.('accountsChanged', onAccountsChanged);
     provider.on?.('chainChanged', onChainChanged);
@@ -159,6 +168,10 @@ export default function App() {
   const onSaveDraft = () => {
     const id = activeDraftId || createId();
     const next = upsertDraft(drafts, { ...form, id });
+    if (!persistDrafts(next)) {
+      notify('Browser storage is unavailable or full. The draft was not saved.');
+      return;
+    }
     setDrafts(next);
     setActiveDraftId(id);
     notify('Local draft saved in this browser.');
@@ -192,7 +205,12 @@ export default function App() {
   const onDeleteDraft = (id) => {
     const draft = drafts.find((item) => item.id === id);
     if (!window.confirm('Delete the local draft ' + (draft?.name || 'Untitled token') + '?')) return;
-    setDrafts((current) => current.filter((item) => item.id !== id));
+    const next = drafts.filter((item) => item.id !== id);
+    if (!persistDrafts(next)) {
+      notify('Browser storage is unavailable. The draft was not deleted.');
+      return;
+    }
+    setDrafts(next);
     if (activeDraftId === id) setActiveDraftId(null);
     notify('Local draft deleted.');
   };
@@ -220,6 +238,17 @@ export default function App() {
     setBusy(true);
     setPreviewError('');
     try {
+      const provider = getInjectedProvider();
+      if (!provider) throw new Error('The connected wallet provider is no longer available. Reconnect your wallet.');
+      const [chainHex, accounts] = await Promise.all([
+        provider.request({ method: 'eth_chainId' }),
+        provider.request({ method: 'eth_accounts' }),
+      ]);
+      const liveChainId = Number.parseInt(chainHex, 16);
+      if (liveChainId !== 91342) throw new Error('The active wallet is no longer on GIWA Sepolia (91342). Switch networks and inspect the Config again.');
+      if (!Array.isArray(accounts) || !accounts.some((address) => address.toLowerCase() === walletAddress?.toLowerCase())) {
+        throw new Error('The active wallet account changed. Reconnect and prepare a new transaction.');
+      }
       const simulation = await simulateLaunchPreview(pendingLaunch, walletAddress);
       setPendingLaunch((current) => ({ ...current, simulation: simulation.status }));
       notify('The SDK-generated transaction passed simulation on the public RPC.');
@@ -360,7 +389,7 @@ export default function App() {
       <Shell
         page={page} onNavigate={setPage} walletAddress={walletAddress} walletChainId={walletChainId}
         onConnect={onConnect} onDisconnect={onDisconnect} onSwitchNetwork={onSwitchNetwork}
-        notice={walletNotice}
+        notice={activityStorageWarning ? walletNotice + ' · Browser storage is unavailable; activity history may not persist on this device.' : walletNotice}
       >
         {content}
       </Shell>
