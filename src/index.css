@@ -1897,3 +1897,143 @@ select:focus-visible, textarea:focus-visible {
     flex-wrap: nowrap;
   }
 }
+
+
+/* Launchpad workspace: dense information, readable controls and phone-safe grids. */
+.workspace-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--line, rgba(116, 171, 210, .18));
+  border-radius: 14px;
+  background: rgba(10, 25, 42, .78);
+}
+.workspace-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--muted, #9fb2c5);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.workspace-tabs button.active {
+  color: #eaf7ff;
+  border-color: rgba(87, 190, 255, .28);
+  background: rgba(53, 150, 220, .16);
+}
+.panel-description {
+  margin: 0 0 16px;
+  color: var(--muted, #9fb2c5);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.launch-discovery-list { display: grid; gap: 8px; margin-top: 14px; }
+.launch-discovery-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line, rgba(116, 171, 210, .18));
+  border-radius: 12px;
+  color: inherit;
+  background: rgba(10, 26, 44, .66);
+  text-align: left;
+  cursor: pointer;
+}
+.launch-discovery-row:hover { border-color: rgba(92, 195, 255, .48); background: rgba(24, 56, 83, .58); }
+.launch-discovery-symbol {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  color: #a8e4ff;
+  background: rgba(65, 169, 231, .15);
+  font-size: 12px;
+  font-weight: 800;
+}
+.launch-discovery-copy { display: grid; gap: 5px; min-width: 0; }
+.launch-discovery-copy strong { overflow: hidden; color: #edf7ff; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.launch-discovery-copy strong small { color: #8dcdf4; font-size: 11px; }
+.launch-discovery-copy span { overflow: hidden; color: var(--muted, #9fb2c5); font: 11px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.curve-address-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+.curve-address-form .field { min-width: 0; }
+.curve-address-form input { width: 100%; min-width: 0; }
+.curve-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0;
+}
+.curve-summary-card {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line, rgba(116, 171, 210, .18));
+  border-radius: 12px;
+  background: rgba(11, 29, 48, .74);
+}
+.curve-summary-card > span { color: #82b9da; font: 10px var(--mono); letter-spacing: .1em; }
+.curve-summary-card > strong { overflow-wrap: anywhere; color: #f0f8ff; font-size: 18px; line-height: 1.2; }
+.curve-summary-card > small { color: var(--muted, #9fb2c5); font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+.curve-detail-list { display: grid; gap: 2px; }
+.curve-trade-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.quote-result {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 16px;
+  border: 1px solid rgba(83, 190, 255, .28);
+  border-radius: 12px;
+  background: rgba(25, 83, 121, .2);
+}
+.quote-result span { color: #91c9eb; font: 10px var(--mono); letter-spacing: .08em; }
+.quote-result strong { color: #f0f8ff; font-size: 22px; overflow-wrap: anywhere; }
+.quote-result small { color: var(--muted, #9fb2c5); font-size: 11px; line-height: 1.5; }
+.inline-success {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(60, 202, 159, .28);
+  border-radius: 10px;
+  color: #9de8ce;
+  background: rgba(21, 111, 83, .12);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .curve-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .workspace-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-tabs button { padding: 0 8px; font-size: 12px; }
+  .curve-address-form { grid-template-columns: minmax(0, 1fr); }
+  .curve-address-form > button { width: 100%; }
+  .curve-summary-card { padding: 11px; }
+  .curve-summary-card > strong { font-size: 16px; }
+  .curve-trade-actions { display: grid; grid-template-columns: 1fr; }
+  .curve-trade-actions .button { width: 100%; }
+}
+@media (max-width: 360px) {
+  .curve-summary-grid { gap: 7px; }
+  .curve-summary-card > span { font-size: 9px; }
+  .curve-summary-card > strong { font-size: 14px; }
+}
