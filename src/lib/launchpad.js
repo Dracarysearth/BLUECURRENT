@@ -84,7 +84,7 @@ function deriveConfigFromTemplate(template, saleSupply, migrationQuoteThreshold)
     ...template.config,
     totalSupply: saleSupply + destination.baseAmount + lockedBaseRaw,
     migrationQuoteThreshold,
-    migrationBaseThreshold: destination.baseAmount,
+    migrationBaseThreshold: 0n,
     postMigrationSqrtMinPrice: range.sqrtMinPriceX64,
     postMigrationSqrtMaxPrice: range.sqrtMaxPriceX64,
     postMigrationLiquidity: destination.liquidity,
