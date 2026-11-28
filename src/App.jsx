@@ -3,6 +3,7 @@ import Shell from './components/Shell.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import TokenStudio from './pages/TokenStudio.jsx';
 import LiquidityLab from './pages/LiquidityLab.jsx';
+import Launchpad from './pages/Launchpad.jsx';
 import LaunchPreview from './pages/LaunchPreview.jsx';
 import ConfigVault from './pages/ConfigVault.jsx';
 import Activity from './pages/Activity.jsx';
@@ -360,7 +361,7 @@ export default function App() {
       />;
       break;
     case 'liquidity':
-      content = <LiquidityLab configReview={configReview} onNavigate={setPage} />;
+      content = <Launchpad configReview={configReview} onNavigate={setPage} walletAddress={walletAddress} walletChainId={walletChainId} onConnect={onConnect} />;
       break;
     case 'preview':
       content = <LaunchPreview
