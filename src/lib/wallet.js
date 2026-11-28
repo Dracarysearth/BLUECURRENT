@@ -2,6 +2,7 @@ import { createWalletClient, custom } from 'viem';
 import { ammoraChain, deployment } from './ammora.js';
 
 let activeProvider = null;
+let userDisconnected = false;
 let walletConnectProviderPromise = null;
 const walletConnectProjectId = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID?.trim();
 const rpcUrl = deployment.chain.rpcUrls?.[0];
@@ -43,6 +44,7 @@ export function getInjectedProvider() {
 }
 
 export async function readWalletSnapshot() {
+  if (userDisconnected) return { address: null, chainId: null };
   let provider = getInjectedProvider();
   if (!provider && walletConnectProjectId) {
     provider = await getWalletConnectProvider();
@@ -59,6 +61,7 @@ export async function readWalletSnapshot() {
 }
 
 export async function connectWallet() {
+  userDisconnected = false;
   let provider = getInjectedProvider();
   if (!provider) provider = await getWalletConnectProvider();
   activeProvider = provider;
@@ -74,6 +77,7 @@ export async function connectWallet() {
 }
 
 export async function disconnectWallet() {
+  userDisconnected = true;
   const provider = activeProvider;
   activeProvider = null;
   if (provider && typeof provider.disconnect === 'function' && provider.session) {
