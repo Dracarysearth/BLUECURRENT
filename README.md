@@ -48,7 +48,23 @@ Use a dedicated test wallet on GIWA Sepolia and review the network, Config and t
 - src/pages/: Dashboard, Token Studio, Config Policy, Transaction Review, Draft Library and Activity Log.
 - src/lib/storage.js: browser-local drafts and this browser's transaction journal. There is no application backend or private-key custody in this release.
 
-The public source is intentionally transparent about what is not implemented. The current release performs V4 token issuance and pre-graduation curve creation; it is not presented as a complete swap, graduation, migration or LP-claims product.
+The current release now includes the following SDK-backed V4 workflow on GIWA Sepolia:
+
+- Derive a new immutable Config from an enabled, reviewed concentrated/WETH template. The SDK builds the single-segment curve and reconciles sale allocation, migration reserves, post-migration liquidity, vesting and total supply before a wallet transaction is offered.
+- Inspect an existing on-chain Config and create a token plus ALC curve through the SDK.
+- Discover recent LaunchCreated events from the selected auto-route factory.
+- Inspect curve provenance, fee-policy binding, reserves, status and graduation progress at a confirmed SDK snapshot.
+- Trade pre-graduation curves with full-fill-only orders, exact ERC-20 approval, 1% slippage, simulation and receipt event reconciliation.
+- Migrate only curves already reporting ReadyToMigrate; verify the migration event against the canonical pool in confirmed curve state.
+- Trade the canonical concentrated ARL pool through AmmoraSwapClient.
+- Read and claim Creator/Partner FeeVault balances by fee token and beneficiary.
+- Claim fees from a supplied concentrated-position manager NFT after checking pool binding, caller authority and receipt payment.
+
+## Explicit limitations
+
+This is not every feature in the Ammora SDK. The current release does not implement atomic Config + token + first-buy creation, compounding graduation, LP position creation/add/remove/rebalance, vesting administration, AFS fee-split vaults, or automated wallet NFT position discovery. LP fee claims require the user to supply the manager NFT token ID and its pool. Config Builder currently supports WETH-quoted concentrated templates only and blocks the affected Config #6 and unqualified test-observation Config #10. Wallet connection currently requires an injected EIP-1193 provider; WalletConnect/Reown universal mobile connection is not yet included.
+
+Do not describe those excluded capabilities as live. Use a dedicated GIWA Sepolia test wallet, review every Config and transaction, and verify the live deployment before the competition post.
 
 ## SDK and deployment
 
