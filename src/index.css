@@ -2079,3 +2079,29 @@ select:focus-visible, textarea:focus-visible {
   border-radius: 12px;
   background: rgba(107, 72, 25, .12);
 }
+
+
+.config-json-review {
+  border: 1px solid var(--line, rgba(116, 171, 210, .18));
+  border-radius: 10px;
+  background: rgba(4, 16, 29, .62);
+  overflow: hidden;
+}
+.config-json-review summary {
+  padding: 12px 14px;
+  color: #b8e7ff;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.config-json-review pre {
+  max-height: 420px;
+  overflow: auto;
+  margin: 0;
+  padding: 14px;
+  border-top: 1px solid var(--line, rgba(116, 171, 210, .18));
+  color: #c4d9e9;
+  font: 10px/1.6 var(--mono);
+  white-space: pre;
+  -webkit-overflow-scrolling: touch;
+}
