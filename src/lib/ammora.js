@@ -311,8 +311,22 @@ function validateTokenFields(form, configReview) {
     throw new Error('Token decimals must match the immutable Config (' + configReview.entry.config.tokenDecimals + ').');
   }
   const metadataURI = String(form.metadataURI ?? '').trim();
-  if (!/^(https:\/\/|ipfs:\/\/|ar:\/\/)/i.test(metadataURI)) {
-    throw new Error('Metadata URI must use https://, ipfs:// or ar://.');
+  if (metadataURI.length > 2048 || /\\s/.test(metadataURI)) {
+    throw new Error('Metadata URI must be a valid URI no longer than 2048 characters, without whitespace.');
+  }
+  try {
+    if (/^https:\/\//i.test(metadataURI)) {
+      const parsed = new URL(metadataURI);
+      if (!parsed.hostname || parsed.username || parsed.password) throw new Error('invalid HTTPS host or credentials');
+    } else if (/^ipfs:\/\//i.test(metadataURI)) {
+      if (!metadataURI.slice(7).split(/[?#]/)[0]) throw new Error('missing IPFS content identifier');
+    } else if (/^ar:\/\//i.test(metadataURI)) {
+      if (!metadataURI.slice(5).split(/[?#]/)[0]) throw new Error('missing Arweave transaction identifier');
+    } else {
+      throw new Error('unsupported URI scheme');
+    }
+  } catch {
+    throw new Error('Metadata URI must contain a valid HTTPS URL, IPFS content identifier or Arweave transaction identifier.');
   }
 }
 
