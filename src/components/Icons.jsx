@@ -1,6 +1,10 @@
 import React from 'react';
 
 const paths = {
+  search: <><circle cx="10.8" cy="10.8" r="6.5" /><path d="m16 16 4.5 4.5" /></>,
+  refresh: <><path d="M20 7v5h-5M4 17v-5h5" /><path d="M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3" /></>,
+  calculator: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2" /></>,
+  'chevron-right': <path d="m9 6 6 6-6 6" />,
   dashboard: <><rect x="3" y="3" width="7" height="8" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="15" width="7" height="6" rx="1.5" /></>,
   token: <><path d="M12 2.8 20 7v10l-8 4.2L4 17V7l8-4.2Z" /><path d="m4.4 7.2 7.6 4 7.6-4M12 11.2v9.5" /></>,
   liquidity: <><path d="M12 2.5s6.2 6.5 6.2 11.3a6.2 6.2 0 1 1-12.4 0C5.8 9 12 2.5 12 2.5Z" /><path d="M9 15.2c.4 1.1 1.3 1.7 2.7 1.8" /></>,

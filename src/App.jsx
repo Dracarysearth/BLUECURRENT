@@ -3,6 +3,7 @@ import Shell from './components/Shell.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import TokenStudio from './pages/TokenStudio.jsx';
 import LiquidityLab from './pages/LiquidityLab.jsx';
+import Launchpad from './pages/Launchpad.jsx';
 import LaunchPreview from './pages/LaunchPreview.jsx';
 import ConfigVault from './pages/ConfigVault.jsx';
 import Activity from './pages/Activity.jsx';
@@ -15,7 +16,7 @@ import {
   simulateLaunchPreview,
   verifyDeployment,
 } from './lib/ammora.js';
-import { connectWallet, readWalletSnapshot, getInjectedProvider, switchToGiwaSepolia } from './lib/wallet.js';
+import { connectWallet, readWalletSnapshot, getInjectedProvider, switchToGiwaSepolia, disconnectWallet } from './lib/wallet.js';
 import {
   createId,
   loadActivity,
@@ -53,42 +54,49 @@ export default function App() {
   const [studioNotice, setStudioNotice] = useState('');
   const [previewError, setPreviewError] = useState('');
   const [toast, setToast] = useState('');
-
-  useEffect(() => { persistDrafts(drafts); }, [drafts]);
-  useEffect(() => { persistActivity(activities); }, [activities]);
-
-  const notify = useCallback((message) => {
-    setToast(message);
-    window.clearTimeout(notify.timer);
-    notify.timer = window.setTimeout(() => setToast(''), 3600);
-  }, []);
+  const [activityStorageWarning, setActivityStorageWarning] = useState(false);
 
   useEffect(() => {
-    const provider = getInjectedProvider();
-    if (!provider) return undefined;
     let mounted = true;
+    let provider = null;
+    const invalidateWalletBoundReview = () => {
+      setConfigReview(null);
+      setPendingLaunch(null);
+      setDeployResult(null);
+      setPreviewError('');
+      setStudioNotice('Wallet account or network changed. Re-inspect the Config and prepare a new transaction.');
+    };
+    const onAccountsChanged = (accounts) => {
+      setWalletAddress(Array.isArray(accounts) && accounts[0] ? accounts[0] : null);
+      invalidateWalletBoundReview();
+    };
+    const onChainChanged = (chainHex) => {
+      setWalletChainId(Number.parseInt(chainHex, 16));
+      invalidateWalletBoundReview();
+    };
+    const onProviderDisconnect = () => {
+      setWalletAddress(null);
+      setWalletChainId(null);
+      invalidateWalletBoundReview();
+    };
 
     readWalletSnapshot().then((snapshot) => {
       if (!mounted) return;
       setWalletAddress(snapshot.address);
       setWalletChainId(snapshot.chainId);
+      provider = getInjectedProvider();
+      provider?.on?.('accountsChanged', onAccountsChanged);
+      provider?.on?.('chainChanged', onChainChanged);
+      provider?.on?.('disconnect', onProviderDisconnect);
     }).catch(() => undefined);
-
-    const onAccountsChanged = (accounts) => {
-      setWalletAddress(Array.isArray(accounts) && accounts[0] ? accounts[0] : null);
-    };
-    const onChainChanged = (chainHex) => {
-      setWalletChainId(Number.parseInt(chainHex, 16));
-    };
-    provider.on?.('accountsChanged', onAccountsChanged);
-    provider.on?.('chainChanged', onChainChanged);
 
     return () => {
       mounted = false;
-      provider.removeListener?.('accountsChanged', onAccountsChanged);
-      provider.removeListener?.('chainChanged', onChainChanged);
+      provider?.removeListener?.('accountsChanged', onAccountsChanged);
+      provider?.removeListener?.('chainChanged', onChainChanged);
+      provider?.removeListener?.('disconnect', onProviderDisconnect);
     };
-  }, []);
+  }, [walletAddress]);
 
   const onConnect = async () => {
     try {
@@ -101,9 +109,11 @@ export default function App() {
     }
   };
 
-  const onDisconnect = () => {
+  const onDisconnect = async () => {
+    try { await disconnectWallet(); } catch (error) { notify(error?.shortMessage || error?.message || 'Wallet disconnect failed.'); return; }
     setWalletAddress(null);
-    notify('Wallet disconnected from this app. To revoke browser access, remove this site from your wallet’s connected sites.');
+    setWalletChainId(null);
+    notify('Wallet disconnected from this app.');
   };
 
   const onSwitchNetwork = async () => {
@@ -159,6 +169,10 @@ export default function App() {
   const onSaveDraft = () => {
     const id = activeDraftId || createId();
     const next = upsertDraft(drafts, { ...form, id });
+    if (!persistDrafts(next)) {
+      notify('Browser storage is unavailable or full. The draft was not saved.');
+      return;
+    }
     setDrafts(next);
     setActiveDraftId(id);
     notify('Local draft saved in this browser.');
@@ -192,7 +206,12 @@ export default function App() {
   const onDeleteDraft = (id) => {
     const draft = drafts.find((item) => item.id === id);
     if (!window.confirm('Delete the local draft ' + (draft?.name || 'Untitled token') + '?')) return;
-    setDrafts((current) => current.filter((item) => item.id !== id));
+    const next = drafts.filter((item) => item.id !== id);
+    if (!persistDrafts(next)) {
+      notify('Browser storage is unavailable. The draft was not deleted.');
+      return;
+    }
+    setDrafts(next);
     if (activeDraftId === id) setActiveDraftId(null);
     notify('Local draft deleted.');
   };
@@ -220,6 +239,17 @@ export default function App() {
     setBusy(true);
     setPreviewError('');
     try {
+      const provider = getInjectedProvider();
+      if (!provider) throw new Error('The connected wallet provider is no longer available. Reconnect your wallet.');
+      const [chainHex, accounts] = await Promise.all([
+        provider.request({ method: 'eth_chainId' }),
+        provider.request({ method: 'eth_accounts' }),
+      ]);
+      const liveChainId = Number.parseInt(chainHex, 16);
+      if (liveChainId !== 91342) throw new Error('The active wallet is no longer on GIWA Sepolia (91342). Switch networks and inspect the Config again.');
+      if (!Array.isArray(accounts) || !accounts.some((address) => address.toLowerCase() === walletAddress?.toLowerCase())) {
+        throw new Error('The active wallet account changed. Reconnect and prepare a new transaction.');
+      }
       const simulation = await simulateLaunchPreview(pendingLaunch, walletAddress);
       setPendingLaunch((current) => ({ ...current, simulation: simulation.status }));
       notify('The SDK-generated transaction passed simulation on the public RPC.');
@@ -331,7 +361,7 @@ export default function App() {
       />;
       break;
     case 'liquidity':
-      content = <LiquidityLab configReview={configReview} onNavigate={setPage} />;
+      content = <Launchpad configReview={configReview} onNavigate={setPage} walletAddress={walletAddress} walletChainId={walletChainId} onConnect={onConnect} />;
       break;
     case 'preview':
       content = <LaunchPreview
@@ -360,7 +390,7 @@ export default function App() {
       <Shell
         page={page} onNavigate={setPage} walletAddress={walletAddress} walletChainId={walletChainId}
         onConnect={onConnect} onDisconnect={onDisconnect} onSwitchNetwork={onSwitchNetwork}
-        notice={walletNotice}
+        notice={activityStorageWarning ? walletNotice + ' · Browser storage is unavailable; activity history may not persist on this device.' : walletNotice}
       >
         {content}
       </Shell>
