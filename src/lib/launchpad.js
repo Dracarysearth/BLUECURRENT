@@ -1,6 +1,13 @@
 import {
   AMMORA_FEE_POLICY_VERSION,
+  AmmoraV4MigrationMode,
   AmmoraV4LaunchCurveClient,
+  assertAmmoraV4Config,
+  buildCreateAmmoraV4Config,
+  buildSingleSegmentCurve,
+  concentratedDepositQuote,
+  getAmmoraV4ConfigAtBlock,
+  parseAmmoraV4ConfigCreatedReceipt,
   ammoraLaunchFactoryV4Abi,
   ammoraLaunchPoolV4Abi,
   classifyAmmoraV4ExactInputFill,
@@ -39,6 +46,155 @@ function assertAddress(value, label) {
 
 function curveClient(client, curve) {
   return new AmmoraV4LaunchCurveClient(client, assertAddress(curve, 'Curve address'), core);
+}
+
+
+const BLOCKED_CONFIG_HASH = '0x6048908774397e0691bb0e19f72dabb790eb0d892d6081d3622b39e7f738e667';
+const SUPPORTED_QUOTE_TOKEN = '0x4200000000000000000000000000000000000006';
+
+function deriveConfigFromTemplate(template, saleSupply, migrationQuoteThreshold) {
+  if (saleSupply <= 0n || migrationQuoteThreshold <= 0n) {
+    throw new RangeError('Sale supply and quote threshold must be positive.');
+  }
+  if (template.config.migrationMode !== AmmoraV4MigrationMode.Concentrated) {
+    throw new RangeError('This builder currently supports the documented concentrated graduation model only.');
+  }
+  const curve = buildSingleSegmentCurve(
+    template.config.startSqrtPrice,
+    saleSupply,
+    migrationQuoteThreshold,
+  );
+  const segment = curve[0];
+  if (!segment) throw new Error('SDK curve builder returned no segment.');
+  const range = {
+    sqrtPriceX64: segment.upperSqrtPrice,
+    sqrtMinPriceX64: segment.lowerSqrtPrice,
+    sqrtMaxPriceX64: segment.upperSqrtPrice * 2n,
+  };
+  const migrationQuoteFeeRaw = migrationQuoteThreshold * BigInt(template.config.migrationQuoteFeeBps) / 10_000n;
+  const quoteAfterFee = migrationQuoteThreshold - migrationQuoteFeeRaw;
+  const destination = concentratedDepositQuote(range, { quoteAmount: quoteAfterFee });
+  const vesting = template.config.lockedBaseVesting;
+  const lockedBaseRaw = vesting.cliffUnlockAmount + vesting.amountPerPeriod * BigInt(vesting.numberOfPeriods);
+  const config = {
+    ...template.config,
+    totalSupply: saleSupply + destination.baseAmount + lockedBaseRaw,
+    migrationQuoteThreshold,
+    migrationBaseThreshold: destination.baseAmount,
+    postMigrationSqrtMinPrice: range.sqrtMinPriceX64,
+    postMigrationSqrtMaxPrice: range.sqrtMaxPriceX64,
+    postMigrationLiquidity: destination.liquidity,
+  };
+  assertAmmoraV4Config(config, curve);
+  return {
+    config,
+    curve,
+    economics: {
+      saleAllocationRaw: saleSupply,
+      grossMigrationBaseRaw: destination.baseAmount,
+      grossMigrationQuoteRaw: destination.quoteAmount,
+      migrationQuoteFeeRaw,
+      quoteSurplusToProtocolRaw: quoteAfterFee - destination.quoteAmount,
+      lockedBaseRaw,
+      totalSupplyRaw: config.totalSupply,
+    },
+  };
+}
+
+async function readConfigTemplate(templateId) {
+  const client = getPublicClient();
+  const blockNumber = await resolveAmmoraFinalizedHead([client], giwaSepoliaAutoRoute.finality);
+  const core = {
+    configRegistry: launch.configRegistry,
+    launchFactory: launch.factory,
+    graduationAdapter: launch.graduationAdapter,
+    feePolicy: launch.feePolicy,
+  };
+  await verifyAmmoraV4CoreAtBlock(client, core, blockNumber);
+  const template = await getAmmoraV4ConfigAtBlock(client, launch.configRegistry, BigInt(templateId), blockNumber);
+  if (!template?.config || !template.enabled) throw new Error('The selected template Config is missing or disabled.');
+  if (BigInt(templateId) === 6n || String(template.configHash).toLowerCase() === BLOCKED_CONFIG_HASH) {
+    throw new Error('The affected GIWA Config #6/hash is blocked for new Config derivation.');
+  }
+  if (template.config.quoteToken.toLowerCase() !== SUPPORTED_QUOTE_TOKEN) {
+    throw new Error('This release only derives WETH-quoted Configs. The selected template uses another quote asset.');
+  }
+  if (template.config.migrationMode !== AmmoraV4MigrationMode.Concentrated) {
+    throw new Error('Only the concentrated graduation template is supported by this Config Builder.');
+  }
+  return { client, blockNumber, template };
+}
+
+export async function previewNewConfig({ templateId, saleSupplyText, quoteThresholdText, owner }) {
+  assertAddress(owner, 'Config owner');
+  if (!/^[1-9]\\d*$/.test(String(templateId))) throw new Error('Enter a positive template Config ID.');
+  const { client, blockNumber, template } = await readConfigTemplate(templateId);
+  const quoteDecimals = await client.readContract({
+    address: template.config.quoteToken, abi: erc20Abi, functionName: 'decimals', blockNumber,
+  });
+  const saleSupply = parseUnits(String(saleSupplyText).trim(), template.config.tokenDecimals);
+  const quoteThreshold = parseUnits(String(quoteThresholdText).trim(), quoteDecimals);
+  const derived = deriveConfigFromTemplate(template, saleSupply, quoteThreshold);
+  const transaction = {
+    to: launch.configRegistry,
+    ...buildCreateAmmoraV4Config(derived.config, derived.curve, owner),
+  };
+  await client.call({ account: owner, ...transaction, blockNumber });
+  return {
+    owner,
+    templateId: String(templateId),
+    templateHash: template.configHash,
+    blockNumber: String(blockNumber),
+    quoteDecimals,
+    tokenDecimals: template.config.tokenDecimals,
+    quoteSymbol: await client.readContract({
+      address: template.config.quoteToken, abi: erc20Abi, functionName: 'symbol', blockNumber,
+    }),
+    saleSupplyText,
+    quoteThresholdText,
+    ...derived,
+    transaction,
+  };
+}
+
+export async function createNewConfig(preview, account) {
+  assertAddress(account, 'Config owner');
+  if (account.toLowerCase() !== preview.owner.toLowerCase()) {
+    throw new Error('The connected wallet must be the reviewed Config owner. Config ownership is immutable.');
+  }
+  await assertLiveWallet(account);
+  const { client, blockNumber, template } = await readConfigTemplate(preview.templateId);
+  if (String(template.configHash).toLowerCase() !== String(preview.templateHash).toLowerCase()) {
+    throw new Error('The template Config changed after preview. Review and build a new Config.');
+  }
+  const derived = deriveConfigFromTemplate(
+    template,
+    parseUnits(String(preview.saleSupplyText).trim(), preview.tokenDecimals),
+    parseUnits(String(preview.quoteThresholdText).trim(), preview.quoteDecimals),
+  );
+  const transaction = {
+    to: launch.configRegistry,
+    ...buildCreateAmmoraV4Config(derived.config, derived.curve, account),
+  };
+  if (transaction.data !== preview.transaction.data) {
+    throw new Error('The derived Config calldata differs from the reviewed preview. No transaction was submitted.');
+  }
+  await client.call({ account, ...transaction, blockNumber });
+  await assertLiveWallet(account);
+  const walletClient = createConnectedWalletClient();
+  const hash = await walletClient.sendTransaction({ account, ...transaction, chain: ammoraChain });
+  const receipt = await client.waitForTransactionReceipt({ hash });
+  if (receipt.status !== 'success') return { status: 'reverted', hash, blockNumber: String(receipt.blockNumber) };
+  const created = parseAmmoraV4ConfigCreatedReceipt(receipt, launch.configRegistry);
+  const confirmed = await getAmmoraV4ConfigAtBlock(client, launch.configRegistry, created.configId, receipt.blockNumber);
+  const rebuilt = buildCreateAmmoraV4Config(confirmed.config, confirmed.segments, account);
+  if (confirmed.configHash.toLowerCase() !== created.configHash.toLowerCase()
+    || confirmed.identity.owner.toLowerCase() !== account.toLowerCase()
+    || confirmed.identity.feeClaimer.toLowerCase() !== created.feeClaimer.toLowerCase()
+    || rebuilt.data !== transaction.data) {
+    throw new Error('Config creation receipt and registry storage do not match the reviewed Config. Keep the transaction hash; do not retry.');
+  }
+  return { status: 'confirmed', hash, blockNumber: String(receipt.blockNumber), ...created };
 }
 
 export async function discoverRecentLaunches({ spanBlocks = 100_000n, chunkSize = 10_000n } = {}) {
