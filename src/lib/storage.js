@@ -28,9 +28,12 @@ export const persistActivity = (items) => write(KEYS.activity, items);
 
 export function upsertDraft(items, draft) {
   const exists = items.some((item) => item.id === draft.id);
+  const now = new Date().toISOString();
   return exists
-    ? items.map((item) => item.id === draft.id ? { ...draft, updatedAt: new Date().toISOString() } : item)
-    : [{ ...draft, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }, ...items];
+    ? items.map((item) => item.id === draft.id
+      ? { ...item, ...draft, createdAt: item.createdAt || draft.createdAt || now, updatedAt: now }
+      : item)
+    : [{ ...draft, createdAt: now, updatedAt: now }, ...items];
 }
 
 export function createId() {
