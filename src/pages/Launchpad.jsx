@@ -94,10 +94,11 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
       if (result.status === 'reverted') {
         setMessage('The transaction was mined but reverted. No successful swap is recorded.');
       } else {
-        setMessage('Swap confirmed in block ' + result.blockNumber + '. SDK expected output at signing: ' +
-          formatCurveAmount(result.expectedAmountOut, side === 'sell' ? snapshot.quoteDecimals : snapshot.baseDecimals) +
-          ' ' + (side === 'sell' ? snapshot.quoteSymbol : snapshot.baseSymbol) +
-          '. This is the SDK quote, not a substitute for parsing receipt transfers.');
+        setMessage('Swap confirmed in block ' + result.blockNumber + '. Receipt-verified output: ' +
+          formatCurveAmount(result.amountOut, result.outputDecimals) + ' ' + result.outputSymbol +
+          '. Input consumed: ' + formatCurveAmount(result.amountIn, side === 'sell' ? snapshot.baseDecimals : snapshot.quoteDecimals) +
+          '. Unspent input: ' + formatCurveAmount(result.amountLeft, side === 'sell' ? snapshot.baseDecimals : snapshot.quoteDecimals) +
+          '. Fee: ' + formatCurveAmount(result.fee, side === 'sell' ? snapshot.baseDecimals : snapshot.quoteDecimals) + '.');
       }
     } catch (cause) {
       setError(cause?.shortMessage || cause?.message || 'Swap failed before confirmation.');
