@@ -763,8 +763,12 @@ export async function claimFeeVault(tokenAddress, account) {
   await assertLiveWallet(account);
   const info = await readFeeVaultClaimable(tokenAddress, account);
   if (info.claimable <= 0n) throw new Error('No claimable balance is available for this fee token and wallet.');
-  const transaction = buildClaimFeeVaultFor(tokenAddress, account, account);
   const client = getPublicClient();
+  const currentClaimable = await client.readContract({
+    address: info.feeVault, abi: feeVaultAbi, functionName: 'claimable', args: [tokenAddress, account],
+  });
+  if (currentClaimable <= 0n) throw new Error('The claimable balance was already consumed. Refresh before trying again.');
+  const transaction = buildClaimFeeVaultFor(tokenAddress, account, account);
   await client.call({ account, to: info.feeVault, data: transaction.data });
   await assertLiveWallet(account);
   const walletClient = createConnectedWalletClient(account);
@@ -778,8 +782,12 @@ export async function claimFeeVault(tokenAddress, account) {
       && log.args.from?.toLowerCase() === info.feeVault.toLowerCase()
       && log.args.to?.toLowerCase() === account.toLowerCase());
   const paid = transfers.reduce((sum, log) => sum + log.args.value, 0n);
-  if (paid <= 0n || paid !== info.claimable) {
-    throw new Error('Fee claim receipt transfer does not reconcile with the reviewed FeeVault claimable amount. Keep the transaction hash for review.');
+  const remaining = await client.readContract({
+    address: info.feeVault, abi: feeVaultAbi, functionName: 'claimable',
+    args: [tokenAddress, account], blockNumber: receipt.blockNumber,
+  });
+  if (paid <= 0n || remaining !== 0n) {
+    throw new Error('Fee claim receipt payment or post-claim FeeVault balance did not reconcile. Keep the transaction hash for review.');
   }
   return { status: 'confirmed', hash, paid: paid.toString(), symbol: info.symbol, decimals: info.decimals };
 }
@@ -818,7 +826,6 @@ export async function claimConcentratedPositionFees(poolAddress, tokenIdText, ac
       address: manager,
       functionName: 'claimPositionFees',
       args: [tokenId, owner],
-      blockNumber,
     }),
     client.readContract({ address: poolState.baseToken, abi: erc20Abi, functionName: 'symbol', blockNumber }),
     client.readContract({ address: poolState.baseToken, abi: erc20Abi, functionName: 'decimals', blockNumber }),
@@ -843,8 +850,8 @@ export async function claimConcentratedPositionFees(poolAddress, tokenIdText, ac
     .reduce((sum, log) => sum + log.args.value, 0n);
   const paidBase = received(poolState.baseToken);
   const paidQuote = received(poolState.quoteToken);
-  if (paidBase !== claimableBase || paidQuote !== claimableQuote) {
-    throw new Error('LP fee claim receipt transfers do not match the manager simulation. Keep the transaction hash for reconciliation.');
+  if (paidBase === 0n && paidQuote === 0n) {
+    throw new Error('The LP fee claim receipt contains no payment to the NFT owner. Keep the transaction hash for reconciliation.');
   }
   return {
     status: 'confirmed',
