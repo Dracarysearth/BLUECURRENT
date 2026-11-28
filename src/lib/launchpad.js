@@ -1,9 +1,18 @@
 import {
+  AMMORA_FEE_POLICY_VERSION,
   AmmoraV4LaunchCurveClient,
+  ammoraLaunchFactoryV4Abi,
+  ammoraLaunchPoolV4Abi,
+  classifyAmmoraV4ExactInputFill,
   giwaSepoliaAutoRoute,
   giwaSepoliaAutoRouteDeployment,
+  parseAmmoraV4MigratedReceipt,
+  parseAmmoraV4SwapReceipt,
+  resolveAmmoraFinalizedHead,
+  verifyAmmoraV4CoreAtBlock,
 } from '@ammora-protocol/sdk';
 import {
+  encodeFunctionData,
   erc20Abi,
   isAddress,
   parseAbiItem,
@@ -34,7 +43,7 @@ function curveClient(client, curve) {
 
 export async function discoverRecentLaunches({ spanBlocks = 100_000n, chunkSize = 10_000n } = {}) {
   const client = getPublicClient();
-  const head = await client.getBlockNumber();
+  const head = await resolveAmmoraFinalizedHead([client], giwaSepoliaAutoRoute.finality);
   const from = head > spanBlocks ? head - spanBlocks : 0n;
   const items = [];
   const warnings = [];
@@ -90,7 +99,14 @@ export async function discoverRecentLaunches({ spanBlocks = 100_000n, chunkSize 
 export async function inspectCurve(curveAddress) {
   const client = getPublicClient();
   const curve = curveClient(client, curveAddress);
-  const blockNumber = await client.getBlockNumber();
+  const blockNumber = await resolveAmmoraFinalizedHead([client], giwaSepoliaAutoRoute.finality);
+  const launchCore = {
+    configRegistry: launch.configRegistry,
+    launchFactory: launch.factory,
+    graduationAdapter: launch.graduationAdapter,
+    feePolicy: launch.feePolicy,
+  };
+  await verifyAmmoraV4CoreAtBlock(client, launchCore, blockNumber);
   const [state, progress] = await Promise.all([
     curve.getStateAtBlock(blockNumber),
     curve.getMigrationProgressAtBlock(blockNumber),
@@ -98,10 +114,7 @@ export async function inspectCurve(curveAddress) {
 
   const factoryToken = await client.readContract({
     address: launch.factory,
-    abi: [{
-      type: 'function', name: 'tokenForCurve', stateMutability: 'view',
-      inputs: [{ name: 'curve', type: 'address' }], outputs: [{ type: 'address' }],
-    }],
+    abi: ammoraLaunchFactoryV4Abi,
     functionName: 'tokenForCurve',
     args: [curveAddress],
     blockNumber,
@@ -109,7 +122,7 @@ export async function inspectCurve(curveAddress) {
   if (factoryToken === zeroAddress || factoryToken.toLowerCase() !== state.baseToken.toLowerCase()) {
     throw new Error('This address is not a curve created by the selected Ammora V4 Launch Factory.');
   }
-  if (state.feePolicy.toLowerCase() !== launch.feePolicy.toLowerCase()) {
+  if (state.feePolicy.toLowerCase() !== launch.feePolicy.toLowerCase() || state.feePolicyVersion !== AMMORA_FEE_POLICY_VERSION) {
     throw new Error('The curve is bound to a different fee policy than the selected SDK deployment.');
   }
 
@@ -176,80 +189,135 @@ async function assertLiveWallet(account) {
   }
 }
 
+function buildExplicitCurvePlan(client, curveAddress, state, blockNumber, amountIn, side, recipient) {
+  const isSell = side === 'sell';
+  const baseForQuote = isSell;
+  const tokenIn = isSell ? state.baseToken : state.quoteToken;
+  const sdk = curveClient(client, curveAddress);
+  return (async () => {
+    const quote = await sdk.quoteExactInputAtBlock(amountIn, baseForQuote, blockNumber);
+    const fill = classifyAmmoraV4ExactInputFill(quote, baseForQuote);
+    if (fill.kind !== 'full') {
+      throw new Error('Ordinary trades must fill completely. SDK classified this order as ' + fill.kind + '; reduce the amount and quote again.');
+    }
+    const minimumAmountOut = quote.amountOut * 9900n / 10000n;
+    if (minimumAmountOut <= 0n) throw new Error('Minimum output rounds to zero; increase the order size or do not trade.');
+    return {
+      quote: { ...quote, minimumAmountOut },
+      transaction: {
+        to: curveAddress,
+        data: encodeFunctionData({
+          abi: ammoraLaunchPoolV4Abi,
+          functionName: 'swapExactInput',
+          args: [amountIn, minimumAmountOut, baseForQuote, false, recipient, BigInt(Math.floor(Date.now() / 1000) + 600)],
+        }),
+      },
+      approvalRequirement: { token: tokenIn, spender: curveAddress, amount: amountIn },
+      baseForQuote,
+    };
+  })();
+}
+
+async function getReviewedCurveSnapshot(client, curveAddress) {
+  const blockNumber = await resolveAmmoraFinalizedHead([client], giwaSepoliaAutoRoute.finality);
+  const core = {
+    configRegistry: launch.configRegistry,
+    launchFactory: launch.factory,
+    graduationAdapter: launch.graduationAdapter,
+    feePolicy: launch.feePolicy,
+  };
+  await verifyAmmoraV4CoreAtBlock(client, core, blockNumber);
+  const sdk = curveClient(client, curveAddress);
+  const state = await sdk.getStateAtBlock(blockNumber);
+  const factoryToken = await client.readContract({
+    address: launch.factory,
+    abi: ammoraLaunchFactoryV4Abi,
+    functionName: 'tokenForCurve',
+    args: [curveAddress],
+    blockNumber,
+  });
+  if (factoryToken === zeroAddress || factoryToken.toLowerCase() !== state.baseToken.toLowerCase()
+    || state.feePolicy.toLowerCase() !== launch.feePolicy.toLowerCase()
+    || state.feePolicyVersion !== AMMORA_FEE_POLICY_VERSION) {
+    throw new Error('Curve provenance, V4 factory binding or immutable fee-policy version failed at the reviewed block.');
+  }
+  return { blockNumber, state, sdk };
+}
+
 export async function executeCurveSwap(snapshot, side, amountText, account) {
   assertAddress(account, 'Wallet address');
   await assertLiveWallet(account);
   const client = getPublicClient();
-  const curve = curveClient(client, snapshot.curveAddress);
-  const blockNumber = await client.getBlockNumber();
-  const state = await curve.getStateAtBlock(blockNumber);
-  if (Number(state.status) !== 1) throw new Error('The curve is no longer Active. Refresh its state before trading.');
-
-  const isSell = side === 'sell';
-  const inputDecimals = isSell ? snapshot.baseDecimals : snapshot.quoteDecimals;
+  const inputDecimals = side === 'sell' ? snapshot.baseDecimals : snapshot.quoteDecimals;
   const amountIn = parseUnits(String(amountText).trim(), inputDecimals);
   if (amountIn <= 0n) throw new Error('Trade amount must be positive.');
 
-  const plan = await curve.planSwapExactInput({
-    includedAmountIn: amountIn,
-    baseForQuote: isSell,
-    allowPartialFill: false,
-    slippageBps: 100,
-    recipient: account,
-    deadline: BigInt(Math.floor(Date.now() / 1000) + 600),
-  });
-  if (plan.quote.amountLeft !== 0n || plan.quote.amountIn !== amountIn || plan.quote.amountOut <= 0n) {
-    throw new Error('The fresh SDK quote is not a full executable fill. No swap was submitted.');
-  }
+  let reviewed = await getReviewedCurveSnapshot(client, snapshot.curveAddress);
+  if (Number(reviewed.state.status) !== 1) throw new Error('The curve is no longer Active. Refresh its state before trading.');
+  let plan = await buildExplicitCurvePlan(client, snapshot.curveAddress, reviewed.state, reviewed.blockNumber, amountIn, side, account);
 
   const walletClient = createConnectedWalletClient();
-  const approval = plan.approvalRequirement;
-  if (approval) {
-    const allowance = await client.readContract({
-      address: approval.token,
+  const allowance = await client.readContract({
+    address: plan.approvalRequirement.token,
+    abi: erc20Abi,
+    functionName: 'allowance',
+    args: [account, plan.approvalRequirement.spender],
+    blockNumber: reviewed.blockNumber,
+  });
+  if (allowance < plan.approvalRequirement.amount) {
+    await assertLiveWallet(account);
+    const approvalHash = await walletClient.writeContract({
+      address: plan.approvalRequirement.token,
       abi: erc20Abi,
-      functionName: 'allowance',
-      args: [account, approval.spender],
+      functionName: 'approve',
+      args: [plan.approvalRequirement.spender, plan.approvalRequirement.amount],
+      account,
+      chain: ammoraChain,
     });
-    if (allowance < approval.amount) {
-      await assertLiveWallet(account);
-      const approvalHash = await walletClient.writeContract({
-        address: approval.token,
-        abi: erc20Abi,
-        functionName: 'approve',
-        args: [approval.spender, approval.amount],
-        account,
-        chain: ammoraChain,
-      });
-      const approvalReceipt = await client.waitForTransactionReceipt({ hash: approvalHash });
-      if (approvalReceipt.status !== 'success') throw new Error('Token approval reverted. The swap was not submitted.');
-    }
+    const approvalReceipt = await client.waitForTransactionReceipt({ hash: approvalHash });
+    if (approvalReceipt.status !== 'success') throw new Error('Exact token approval reverted. The swap was not submitted.');
   }
 
-  await assertLiveWallet(account);
-  await client.call({
-    account,
-    to: plan.transaction.to,
-    data: plan.transaction.data,
+  // Re-read a new confirmed snapshot after any approval transaction; never sign stale calldata.
+  reviewed = await getReviewedCurveSnapshot(client, snapshot.curveAddress);
+  if (Number(reviewed.state.status) !== 1) throw new Error('Curve state changed during approval. No swap was submitted.');
+  plan = await buildExplicitCurvePlan(client, snapshot.curveAddress, reviewed.state, reviewed.blockNumber, amountIn, side, account);
+  const currentAllowance = await client.readContract({
+    address: plan.approvalRequirement.token,
+    abi: erc20Abi,
+    functionName: 'allowance',
+    args: [account, plan.approvalRequirement.spender],
   });
+  if (currentAllowance < amountIn) throw new Error('Required allowance is no longer available. Review and approve again.');
+
+  await assertLiveWallet(account);
+  await client.call({ account, to: plan.transaction.to, data: plan.transaction.data });
   const hash = await walletClient.sendTransaction({
     account,
     to: plan.transaction.to,
     data: plan.transaction.data,
-    value: plan.transaction.value ?? 0n,
     chain: ammoraChain,
   });
   const receipt = await client.waitForTransactionReceipt({ hash });
-  if (receipt.status !== 'success') {
-    return { status: 'reverted', hash, blockNumber: String(receipt.blockNumber) };
-  }
+  if (receipt.status !== 'success') return { status: 'reverted', hash, blockNumber: String(receipt.blockNumber) };
+
+  const parsed = parseAmmoraV4SwapReceipt(receipt, snapshot.curveAddress, {
+    trader: account,
+    recipient: account,
+    baseForQuote: plan.baseForQuote,
+    requestedAmountIn: amountIn,
+    minimumAmountOut: plan.quote.minimumAmountOut,
+  });
   return {
     status: 'confirmed',
     hash,
     blockNumber: String(receipt.blockNumber),
-    expectedAmountOut: plan.quote.amountOut.toString(),
-    amountIn: amountIn.toString(),
-    fee: plan.quote.fee.toString(),
+    amountIn: parsed.consumedAmountIn.toString(),
+    amountOut: parsed.amountOut.toString(),
+    amountLeft: parsed.amountLeft.toString(),
+    fee: parsed.fee.toString(),
+    outputSymbol: side === 'sell' ? snapshot.quoteSymbol : snapshot.baseSymbol,
+    outputDecimals: side === 'sell' ? snapshot.quoteDecimals : snapshot.baseDecimals,
   };
 }
 
@@ -257,24 +325,18 @@ export async function executeCurveMigration(snapshot, account) {
   assertAddress(account, 'Wallet address');
   await assertLiveWallet(account);
   const client = getPublicClient();
-  const curve = curveClient(client, snapshot.curveAddress);
-  const blockNumber = await client.getBlockNumber();
-  const state = await curve.getStateAtBlock(blockNumber);
+  const reviewed = await getReviewedCurveSnapshot(client, snapshot.curveAddress);
+  const { state, blockNumber } = reviewed;
 
   if (Number(state.status) === 3 && state.canonicalPool !== zeroAddress) {
     return { status: 'already_migrated', canonicalPool: state.canonicalPool };
   }
   if (Number(state.status) !== 2) {
-    throw new Error('Migration is available only when the curve reports ReadyToMigrate (status 2). The app will not force a final fill.');
+    throw new Error('Migration requires ReadyToMigrate (status 2). The app will not submit a final fill automatically.');
   }
 
-  const plan = await curve.planMigrateAtBlock(blockNumber);
-  await client.call({
-    account,
-    to: plan.transaction.to,
-    data: plan.transaction.data,
-    blockNumber,
-  });
+  const plan = await reviewed.sdk.planMigrateAtBlock(blockNumber);
+  await client.call({ account, to: plan.transaction.to, data: plan.transaction.data, blockNumber });
   await assertLiveWallet(account);
   const walletClient = createConnectedWalletClient();
   const hash = await walletClient.sendTransaction({
@@ -284,26 +346,28 @@ export async function executeCurveMigration(snapshot, account) {
     chain: ammoraChain,
   });
   const receipt = await client.waitForTransactionReceipt({ hash });
-  if (receipt.status !== 'success') {
-    return { status: 'reverted', hash, blockNumber: String(receipt.blockNumber) };
-  }
+  if (receipt.status !== 'success') return { status: 'reverted', hash, blockNumber: String(receipt.blockNumber) };
 
-  const confirmedBlock = await client.getBlockNumber();
-  const after = await curve.getStateAtBlock(confirmedBlock);
-  if (Number(after.status) !== 3 || after.canonicalPool === zeroAddress) {
+  const confirmedHead = await resolveAmmoraFinalizedHead([client], giwaSepoliaAutoRoute.finality);
+  if (confirmedHead < receipt.blockNumber) {
     return {
       status: 'confirmed_unreconciled',
       hash,
       blockNumber: String(receipt.blockNumber),
-      message: 'Migration receipt succeeded, but the confirmed curve snapshot does not yet expose a canonical pool. Keep this hash and reconcile; do not submit migration again.',
+      message: 'Migration receipt succeeded but is not yet inside the SDK confirmation window. Keep this hash and reconcile; do not submit migration again.',
     };
+  }
+  const migratedState = await reviewed.sdk.getStateAtBlock(receipt.blockNumber);
+  const migratedEvent = parseAmmoraV4MigratedReceipt(receipt, snapshot.curveAddress);
+  if (Number(migratedState.status) !== 3 || migratedState.canonicalPool.toLowerCase() !== migratedEvent.canonicalPool.toLowerCase()) {
+    throw new Error('Migration receipt event and confirmed curve state do not agree. Keep the transaction hash for manual reconciliation.');
   }
   return {
     status: 'confirmed',
     hash,
     blockNumber: String(receipt.blockNumber),
-    canonicalPool: after.canonicalPool,
-    asOfBlock: String(confirmedBlock),
+    canonicalPool: migratedEvent.canonicalPool,
+    asOfBlock: String(confirmedHead),
   };
 }
 
