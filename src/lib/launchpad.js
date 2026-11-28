@@ -322,12 +322,16 @@ export async function quoteCurveInput(snapshot, side, amountText) {
   const client = getPublicClient();
   const curve = curveClient(client, snapshot.curveAddress);
   const quote = await curve.quoteExactInputAtBlock(amountIn, isSell, BigInt(snapshot.blockNumber));
-  if (quote.amountLeft !== 0n || quote.amountIn !== amountIn || quote.amountOut <= 0n) {
+  const fill = classifyAmmoraV4ExactInputFill(quote, isSell);
+  if (quote.amountIn !== amountIn || quote.amountOut <= 0n
+    || (fill.kind !== 'full' && !(side === 'buy' && fill.kind === 'graduation-boundary'))) {
     throw new Error('The quote is partial, dust or otherwise non-executable. Reduce the amount and request a fresh quote.');
   }
   return {
+    kind: fill.kind,
     amountIn,
     amountOut: quote.amountOut,
+    amountLeft: quote.amountLeft,
     fee: quote.fee,
     inputSymbol: isSell ? snapshot.baseSymbol : snapshot.quoteSymbol,
     outputSymbol: isSell ? snapshot.quoteSymbol : snapshot.baseSymbol,
@@ -479,6 +483,102 @@ export async function executeCurveSwap(snapshot, side, amountText, account) {
     fee: parsed.fee.toString(),
     outputSymbol: side === 'sell' ? snapshot.quoteSymbol : snapshot.baseSymbol,
     outputDecimals: side === 'sell' ? snapshot.quoteDecimals : snapshot.baseDecimals,
+  };
+}
+
+
+export async function executeFinalCurveFill(snapshot, amountText, account) {
+  assertAddress(account, 'Wallet address');
+  await assertLiveWallet(account);
+  const client = getPublicClient();
+  const inputDecimals = snapshot.quoteDecimals;
+  const amountIn = parseUnits(String(amountText).trim(), inputDecimals);
+  if (amountIn <= 0n) throw new Error('Final-fill maximum input must be positive.');
+
+  const makePlan = async () => {
+    const reviewed = await getReviewedCurveSnapshot(client, snapshot.curveAddress);
+    if (Number(reviewed.state.status) !== 1) throw new Error('Curve is no longer Active; inspect its latest state before attempting final fill.');
+    const quote = await reviewed.sdk.quoteExactInputAtBlock(amountIn, false, reviewed.blockNumber);
+    const fill = classifyAmmoraV4ExactInputFill(quote, false);
+    if (fill.kind !== 'graduation-boundary' || quote.amountOut <= 0n) {
+      throw new Error('This order does not reach the Graduation boundary. No final-fill transaction was prepared.');
+    }
+    const minimumAmountOut = quote.amountOut * 9900n / 10000n;
+    if (minimumAmountOut <= 0n) throw new Error('Minimum output rounds to zero.');
+    return {
+      reviewed,
+      quote: { ...quote, minimumAmountOut },
+      transaction: {
+        to: snapshot.curveAddress,
+        data: encodeFunctionData({
+          abi: ammoraLaunchPoolV4Abi,
+          functionName: 'swapExactInput',
+          args: [amountIn, minimumAmountOut, false, true, account, BigInt(Math.floor(Date.now() / 1000) + 600)],
+        }),
+      },
+    };
+  };
+
+  let plan = await makePlan();
+  const allowance = await client.readContract({
+    address: plan.reviewed.state.quoteToken,
+    abi: erc20Abi,
+    functionName: 'allowance',
+    args: [account, snapshot.curveAddress],
+    blockNumber: plan.reviewed.blockNumber,
+  });
+  const walletClient = createConnectedWalletClient(account);
+  if (allowance < amountIn) {
+    await assertLiveWallet(account);
+    const approvalHash = await walletClient.writeContract({
+      address: plan.reviewed.state.quoteToken,
+      abi: erc20Abi,
+      functionName: 'approve',
+      args: [snapshot.curveAddress, amountIn],
+      account,
+      chain: ammoraChain,
+    });
+    const approvalReceipt = await client.waitForTransactionReceipt({ hash: approvalHash });
+    if (approvalReceipt.status !== 'success') throw new Error('Final-fill token approval reverted. No final fill was submitted.');
+  }
+
+  // Approval is a separate transaction. Re-select the confirmed state and re-quote the boundary.
+  plan = await makePlan();
+  const freshAllowance = await client.readContract({
+    address: plan.reviewed.state.quoteToken,
+    abi: erc20Abi,
+    functionName: 'allowance',
+    args: [account, snapshot.curveAddress],
+  });
+  if (freshAllowance < amountIn) throw new Error('Final-fill allowance is insufficient after approval.');
+  await assertLiveWallet(account);
+  await client.call({ account, to: plan.transaction.to, data: plan.transaction.data });
+  const hash = await walletClient.sendTransaction({
+    account, to: plan.transaction.to, data: plan.transaction.data, chain: ammoraChain,
+  });
+  const receipt = await client.waitForTransactionReceipt({ hash });
+  if (receipt.status !== 'success') return { status: 'reverted', hash, blockNumber: String(receipt.blockNumber) };
+  const parsed = parseAmmoraV4SwapReceipt(receipt, snapshot.curveAddress, {
+    trader: account,
+    recipient: account,
+    baseForQuote: false,
+    requestedAmountIn: amountIn,
+    minimumAmountOut: plan.quote.minimumAmountOut,
+  });
+  const refreshed = await inspectCurve(snapshot.curveAddress);
+  return {
+    status: 'confirmed',
+    hash,
+    blockNumber: String(receipt.blockNumber),
+    consumedAmountIn: parsed.consumedAmountIn.toString(),
+    amountOut: parsed.amountOut.toString(),
+    amountLeft: parsed.amountLeft.toString(),
+    fee: parsed.fee.toString(),
+    quoteDecimals: snapshot.quoteDecimals,
+    quoteSymbol: snapshot.quoteSymbol,
+    baseDecimals: snapshot.baseDecimals,
+    baseSymbol: snapshot.baseSymbol,
+    curveStatus: Number(refreshed.state.status),
   };
 }
 
