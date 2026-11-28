@@ -62,7 +62,7 @@ The current release now includes the following SDK-backed V4 workflow on GIWA Se
 
 ## Explicit limitations
 
-This is not every feature in the Ammora SDK. The current release does not implement atomic Config + token + first-buy creation, compounding graduation, LP position creation/add/remove/rebalance, vesting administration, AFS fee-split vaults, or automated wallet NFT position discovery. LP fee claims require the user to supply the manager NFT token ID and its pool. Config Builder currently supports WETH-quoted concentrated templates only and blocks the affected Config #6 and unqualified test-observation Config #10. Wallet connection currently requires an injected EIP-1193 provider; WalletConnect/Reown universal mobile connection is not yet included.
+This is not every feature in the Ammora SDK. The current release does not implement atomic Config + token + first-buy creation, compounding graduation, LP position creation/add/remove/rebalance, vesting administration, AFS fee-split vaults, or automated wallet NFT position discovery. LP fee claims require the user to supply the manager NFT token ID and its pool. Config Builder currently supports WETH-quoted concentrated templates only and blocks the affected Config #6 and unqualified test-observation Config #10. Wallet connection supports injected EIP-1193 providers and Reown WalletConnect. Mobile WalletConnect requires a project ID from Reown Cloud configured as `VITE_WALLETCONNECT_PROJECT_ID` in the Vercel project; without it, iOS Safari and Android browsers without an injected wallet cannot connect.
 
 Do not describe those excluded capabilities as live. Use a dedicated GIWA Sepolia test wallet, review every Config and transaction, and verify the live deployment before the competition post.
 
