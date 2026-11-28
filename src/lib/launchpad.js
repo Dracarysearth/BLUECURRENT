@@ -127,7 +127,7 @@ async function readConfigTemplate(templateId) {
 
 export async function previewNewConfig({ templateId, saleSupplyText, quoteThresholdText, owner }) {
   assertAddress(owner, 'Config owner');
-  if (!/^[1-9]\\d*$/.test(String(templateId))) throw new Error('Enter a positive template Config ID.');
+  if (!/^[1-9]\d*$/.test(String(templateId))) throw new Error('Enter a positive template Config ID.');
   const { client, blockNumber, template } = await readConfigTemplate(templateId);
   const quoteDecimals = await client.readContract({
     address: template.config.quoteToken, abi: erc20Abi, functionName: 'decimals', blockNumber,
