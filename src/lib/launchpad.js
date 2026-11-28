@@ -29,7 +29,6 @@ import {
   encodeFunctionData,
   erc20Abi,
   isAddress,
-  parseAbiItem,
   parseUnits,
   formatUnits,
   parseEventLogs,
@@ -43,9 +42,6 @@ const core = {
   launchFactory: launch.factory,
   feePolicy: launch.feePolicy,
 };
-const LAUNCH_CREATED = parseAbiItem(
-  'event LaunchCreated(address indexed token, address indexed curve, address indexed creator, uint256 configId, bytes32 configHash, uint16 protocolVersion, string metadataURI)',
-);
 
 function assertAddress(value, label) {
   if (!isAddress(value)) throw new Error(label + ' must be a valid EVM address.');
@@ -215,9 +211,10 @@ export async function discoverRecentLaunches({ spanBlocks = 100_000n, chunkSize 
   for (let start = from; start <= head; start += chunkSize) {
     const end = start + chunkSize - 1n > head ? head : start + chunkSize - 1n;
     try {
-      const logs = await client.getLogs({
+      const logs = await client.getContractEvents({
         address: launch.factory,
-        event: LAUNCH_CREATED,
+        abi: ammoraLaunchFactoryV4Abi,
+        eventName: 'LaunchCreated',
         fromBlock: start,
         toBlock: end,
       });
