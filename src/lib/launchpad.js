@@ -22,7 +22,6 @@ import {
   giwaSepoliaAutoRouteDeployment,
   parseAmmoraV4MigratedReceipt,
   parseAmmoraV4SwapReceipt,
-  resolveAmmoraConcentratedPositionFeeClaimReceipt,
   resolveAmmoraFinalizedHead,
   verifyAmmoraV4CoreAtBlock,
 } from '@ammora-protocol/sdk';
@@ -720,14 +719,16 @@ export async function claimConcentratedPositionFees(poolAddress, tokenIdText, ac
   });
   const receipt = await client.waitForTransactionReceipt({ hash });
   if (receipt.status !== 'success') return { status: 'reverted', hash };
-  const paid = resolveAmmoraConcentratedPositionFeeClaimReceipt({
-    chainId: CHAIN_ID,
-    receipt,
-    expectedTransactionHash: hash,
-    positionManager: manager,
-    tokenId,
-    recipient: owner,
-  });
+  const transfers = parseEventLogs({ abi: erc20Abi, eventName: 'Transfer', logs: receipt.logs, strict: false });
+  const received = (token) => transfers
+    .filter((log) => log.address.toLowerCase() === token.toLowerCase()
+      && log.args.to?.toLowerCase() === owner.toLowerCase())
+    .reduce((sum, log) => sum + log.args.value, 0n);
+  const paidBase = received(poolState.baseToken);
+  const paidQuote = received(poolState.quoteToken);
+  if (paidBase !== claimableBase || paidQuote !== claimableQuote) {
+    throw new Error('LP fee claim receipt transfers do not match the manager simulation. Keep the transaction hash for reconciliation.');
+  }
   return {
     status: 'confirmed',
     hash,
@@ -736,8 +737,8 @@ export async function claimConcentratedPositionFees(poolAddress, tokenIdText, ac
     baseDecimals,
     quoteSymbol,
     quoteDecimals,
-    baseAmount: paid.baseAmount.toString(),
-    quoteAmount: paid.quoteAmount.toString(),
+    baseAmount: paidBase.toString(),
+    quoteAmount: paidQuote.toString(),
   };
 }
 
