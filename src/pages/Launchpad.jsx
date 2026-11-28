@@ -236,7 +236,7 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
     if (!walletAddress || walletChainId !== 91342) return;
     setBusy(true); setError('');
     try {
-      const result = await claimConcentratedPositionFees(lpPoolAddress, lpTokenId, walletAddress);
+      const result = await claimConcentratedPositionFees(lpPoolAddress || snapshot?.state?.canonicalPool, lpTokenId, walletAddress);
       setMessage(result.status === 'confirmed'
         ? 'ARL LP fees claimed. ' + formatCurveAmount(result.baseAmount, result.baseDecimals) + ' ' + result.baseSymbol +
           ' and ' + formatCurveAmount(result.quoteAmount, result.quoteDecimals) + ' ' + result.quoteSymbol +
@@ -441,7 +441,7 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
                 <Field label="Position Manager NFT Token ID">
                   <input value={lpTokenId} onChange={(event) => setLpTokenId(event.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" placeholder="Enter NFT token ID" />
                 </Field>
-                <Button onClick={submitLpClaim} disabled={busy || !walletAddress || walletChainId !== 91342 || !lpTokenId || !lpPoolAddress}>Claim Position Fees</Button>
+                <Button onClick={submitLpClaim} disabled={busy || !walletAddress || walletChainId !== 91342 || !lpTokenId || !(lpPoolAddress || snapshot?.state?.canonicalPool)}>Claim Position Fees</Button>
               </Panel>
             </>
           )}
