@@ -122,8 +122,8 @@ async function readConfigTemplate(templateId) {
   await verifyAmmoraV4CoreAtBlock(client, core, blockNumber);
   const template = await getAmmoraV4ConfigAtBlock(client, launch.configRegistry, BigInt(templateId), blockNumber);
   if (!template?.config || !template.enabled) throw new Error('The selected template Config is missing or disabled.');
-  if (BigInt(templateId) === 6n || String(template.configHash).toLowerCase() === BLOCKED_CONFIG_HASH) {
-    throw new Error('The affected GIWA Config #6/hash is blocked for new Config derivation.');
+  if (BigInt(templateId) === 6n || BigInt(templateId) === 10n || String(template.configHash).toLowerCase() === BLOCKED_CONFIG_HASH) {
+    throw new Error('GIWA Config #6 is affected and Config #10 is only a test observation; neither is accepted as a new template without separate qualification.');
   }
   if (template.config.quoteToken.toLowerCase() !== SUPPORTED_QUOTE_TOKEN) {
     throw new Error('This release only derives WETH-quoted Configs. The selected template uses another quote asset.');
