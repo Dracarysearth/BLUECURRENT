@@ -16,7 +16,7 @@ import {
   simulateLaunchPreview,
   verifyDeployment,
 } from './lib/ammora.js';
-import { connectWallet, readWalletSnapshot, getInjectedProvider, switchToGiwaSepolia } from './lib/wallet.js';
+import { connectWallet, readWalletSnapshot, getInjectedProvider, switchToGiwaSepolia, disconnectWallet } from './lib/wallet.js';
 import {
   createId,
   loadActivity,
@@ -56,25 +56,9 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [activityStorageWarning, setActivityStorageWarning] = useState(false);
 
-  useEffect(() => { setActivityStorageWarning(!persistActivity(activities)); }, [activities]);
-
-  const notify = useCallback((message) => {
-    setToast(message);
-    window.clearTimeout(notify.timer);
-    notify.timer = window.setTimeout(() => setToast(''), 3600);
-  }, []);
-
   useEffect(() => {
-    const provider = getInjectedProvider();
-    if (!provider) return undefined;
     let mounted = true;
-
-    readWalletSnapshot().then((snapshot) => {
-      if (!mounted) return;
-      setWalletAddress(snapshot.address);
-      setWalletChainId(snapshot.chainId);
-    }).catch(() => undefined);
-
+    let provider = null;
     const invalidateWalletBoundReview = () => {
       setConfigReview(null);
       setPendingLaunch(null);
@@ -90,15 +74,29 @@ export default function App() {
       setWalletChainId(Number.parseInt(chainHex, 16));
       invalidateWalletBoundReview();
     };
-    provider.on?.('accountsChanged', onAccountsChanged);
-    provider.on?.('chainChanged', onChainChanged);
+    const onProviderDisconnect = () => {
+      setWalletAddress(null);
+      setWalletChainId(null);
+      invalidateWalletBoundReview();
+    };
+
+    readWalletSnapshot().then((snapshot) => {
+      if (!mounted) return;
+      setWalletAddress(snapshot.address);
+      setWalletChainId(snapshot.chainId);
+      provider = getInjectedProvider();
+      provider?.on?.('accountsChanged', onAccountsChanged);
+      provider?.on?.('chainChanged', onChainChanged);
+      provider?.on?.('disconnect', onProviderDisconnect);
+    }).catch(() => undefined);
 
     return () => {
       mounted = false;
-      provider.removeListener?.('accountsChanged', onAccountsChanged);
-      provider.removeListener?.('chainChanged', onChainChanged);
+      provider?.removeListener?.('accountsChanged', onAccountsChanged);
+      provider?.removeListener?.('chainChanged', onChainChanged);
+      provider?.removeListener?.('disconnect', onProviderDisconnect);
     };
-  }, []);
+  }, [walletAddress]);
 
   const onConnect = async () => {
     try {
@@ -111,9 +109,11 @@ export default function App() {
     }
   };
 
-  const onDisconnect = () => {
+  const onDisconnect = async () => {
+    try { await disconnectWallet(); } catch (error) { notify(error?.shortMessage || error?.message || 'Wallet disconnect failed.'); return; }
     setWalletAddress(null);
-    notify('Wallet disconnected from this app. To revoke browser access, remove this site from your wallet’s connected sites.');
+    setWalletChainId(null);
+    notify('Wallet disconnected from this app.');
   };
 
   const onSwitchNetwork = async () => {
