@@ -3,6 +3,8 @@ import { Button, EmptyState, Field, Panel, SectionTitle, Status } from '../compo
 import Icon from '../components/Icons.jsx';
 import LiquidityLab from './LiquidityLab.jsx';
 import {
+  claimConcentratedPositionFees,
+  claimFeeVault,
   createNewConfig,
   discoverRecentLaunches,
   executeCurveMigration,
@@ -10,6 +12,9 @@ import {
   formatCurveAmount,
   inspectCurve,
   previewNewConfig,
+  quoteGraduatedPool,
+  readFeeVaultClaimable,
+  executeGraduatedPoolSwap,
   quoteCurveInput,
 } from '../lib/launchpad.js';
 import { shortAddress } from '../lib/wallet.js';
@@ -22,6 +27,13 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
   const [saleSupply, setSaleSupply] = useState('');
   const [quoteThreshold, setQuoteThreshold] = useState('');
   const [configPreview, setConfigPreview] = useState(null);
+  const [feeTokenAddress, setFeeTokenAddress] = useState('0x4200000000000000000000000000000000000006');
+  const [feeClaimable, setFeeClaimable] = useState(null);
+  const [lpPoolAddress, setLpPoolAddress] = useState('');
+  const [lpTokenId, setLpTokenId] = useState('');
+  const [poolSide, setPoolSide] = useState('buy');
+  const [poolAmount, setPoolAmount] = useState('0.001');
+  const [poolQuote, setPoolQuote] = useState(null);
   const [launches, setLaunches] = useState([]);
   const [scanWarnings, setScanWarnings] = useState([]);
   const [scanBlock, setScanBlock] = useState('');
@@ -165,6 +177,73 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
       }
     } catch (cause) {
       setError(cause?.shortMessage || cause?.message || 'Config creation failed before confirmation.');
+    } finally { setBusy(false); }
+  };
+
+  const checkFeeClaimable = async () => {
+    if (!walletAddress || walletChainId !== 91342) return;
+    setBusy(true); setError(''); setFeeClaimable(null);
+    try {
+      const result = await readFeeVaultClaimable(feeTokenAddress, walletAddress);
+      setFeeClaimable(result);
+      setMessage(result.claimable > 0n
+        ? 'FeeVault reports a claimable balance at confirmed block ' + result.blockNumber + '.'
+        : 'No claimable balance for this fee token and wallet at the reviewed block.');
+    } catch (cause) {
+      setError(cause?.shortMessage || cause?.message || 'FeeVault balance could not be read.');
+    } finally { setBusy(false); }
+  };
+
+  const submitFeeClaim = async () => {
+    if (!walletAddress || !feeClaimable || feeClaimable.claimable <= 0n) return;
+    setBusy(true); setError('');
+    try {
+      const result = await claimFeeVault(feeTokenAddress, walletAddress);
+      setMessage(result.status === 'confirmed'
+        ? 'FeeVault claim confirmed: ' + formatCurveAmount(result.paid, result.decimals) + ' ' + result.symbol + '. Transaction ' + result.hash
+        : 'FeeVault claim reverted. Transaction ' + result.hash);
+      setFeeClaimable(null);
+    } catch (cause) {
+      setError(cause?.shortMessage || cause?.message || 'FeeVault claim failed.');
+    } finally { setBusy(false); }
+  };
+
+  const requestPoolQuote = async () => {
+    if (!snapshot || !walletAddress) return;
+    setBusy(true); setError(''); setPoolQuote(null);
+    try {
+      const result = await quoteGraduatedPool(snapshot, poolSide, poolAmount, walletAddress);
+      setPoolQuote(result);
+    } catch (cause) {
+      setError(cause?.shortMessage || cause?.message || 'ARL pool quote failed.');
+    } finally { setBusy(false); }
+  };
+
+  const submitPoolTrade = async () => {
+    if (!snapshot || !walletAddress || walletChainId !== 91342) return;
+    setBusy(true); setError(''); setPoolQuote(null);
+    try {
+      const result = await executeGraduatedPoolSwap(snapshot, poolSide, poolAmount, walletAddress);
+      setMessage('ARL swap confirmed. Receipt output: ' +
+        (result.amountReceived === null ? 'not available' : formatCurveAmount(result.amountReceived, result.outputDecimals)) +
+        ' ' + result.outputSymbol + '. Transaction ' + result.hash);
+    } catch (cause) {
+      setError(cause?.shortMessage || cause?.message || 'ARL swap failed.');
+    } finally { setBusy(false); }
+  };
+
+  const submitLpClaim = async () => {
+    if (!walletAddress || walletChainId !== 91342) return;
+    setBusy(true); setError('');
+    try {
+      const result = await claimConcentratedPositionFees(lpPoolAddress, lpTokenId, walletAddress);
+      setMessage(result.status === 'confirmed'
+        ? 'ARL LP fees claimed. ' + formatCurveAmount(result.baseAmount, result.baseDecimals) + ' ' + result.baseSymbol +
+          ' and ' + formatCurveAmount(result.quoteAmount, result.quoteDecimals) + ' ' + result.quoteSymbol +
+          '. Payout went to the NFT owner. Transaction ' + result.hash
+        : 'LP fee claim reverted. Transaction ' + result.hash);
+    } catch (cause) {
+      setError(cause?.shortMessage || cause?.message || 'ARL LP fee claim failed.');
     } finally { setBusy(false); }
   };
 
@@ -332,10 +411,55 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
           )}
 
           {snapshot && currentStatus === 3 && (
-            <Panel eyebrow="POST-GRADUATION" title="Canonical Pool Identified">
-              <Status tone="success">Migration State Confirmed</Status>
-              <p className="panel-description">This curve has migrated. The canonical pool address below is read from the V4 curve state. Curve trading is disabled after migration; post-graduation ARL trading and LP position management are separate modules.</p>
-              <div className="mono">{snapshot.state.canonicalPool}</div>
+            <>
+              <Panel eyebrow="POST-GRADUATION ARL" title="Canonical Pool Trading">
+                <Status tone="success">Migration State Confirmed</Status>
+                <p className="panel-description">The canonical pool is read from the confirmed V4 curve state. The SDK prepares direct-wallet concentrated-pool swaps with fresh quotes, exact approvals, simulation and receipt-block output reconciliation.</p>
+                <div className="readout-line"><span>Canonical Pool</span><strong className="mono">{shortAddress(snapshot.state.canonicalPool)}</strong></div>
+                <div className="swap-toggle">
+                  <button className={poolSide === 'buy' ? 'active' : ''} onClick={() => { setPoolSide('buy'); setPoolQuote(null); }}>Buy {snapshot.baseSymbol}</button>
+                  <button className={poolSide === 'sell' ? 'active' : ''} onClick={() => { setPoolSide('sell'); setPoolQuote(null); }}>Sell {snapshot.baseSymbol}</button>
+                </div>
+                <Field label={'Amount In (' + (poolSide === 'sell' ? snapshot.baseSymbol : snapshot.quoteSymbol) + ')'}>
+                  <input inputMode="decimal" value={poolAmount} onChange={(event) => { setPoolAmount(event.target.value); setPoolQuote(null); }} placeholder="0.001" />
+                </Field>
+                <div className="curve-trade-actions">
+                  <Button variant="secondary" onClick={requestPoolQuote} disabled={busy || !walletAddress}>Get ARL Quote</Button>
+                  <Button onClick={submitPoolTrade} disabled={busy || !walletAddress || walletChainId !== 91342}>Swap on ARL Pool</Button>
+                </div>
+                {poolQuote && <div className="quote-result">
+                  <span>SDK Quote · Block {poolQuote.quoteBlockNumber}</span>
+                  <strong>{formatCurveAmount(poolQuote.expectedAmountOut, poolQuote.outputDecimals)} {poolQuote.outputSymbol}</strong>
+                  <small>Minimum {formatCurveAmount(poolQuote.minimumAmountOut, poolQuote.outputDecimals)} {poolQuote.outputSymbol} · Approval transactions: {poolQuote.approvalCount}</small>
+                </div>}
+              </Panel>
+              <Panel eyebrow="ARL POSITION MANAGEMENT" title="Claim LP Position Fees">
+                <p className="panel-description">Enter the concentrated position manager's NFT token ID, not a pool-local position number. The SDK verifies the pool and caller's claim authority before signing. Fees are paid to the NFT owner.</p>
+                <Field label="ARL Pool Address">
+                  <input value={lpPoolAddress || snapshot.state.canonicalPool} onChange={(event) => setLpPoolAddress(event.target.value.trim())} placeholder="0x…" spellCheck="false" autoCapitalize="off" />
+                </Field>
+                <Field label="Position Manager NFT Token ID">
+                  <input value={lpTokenId} onChange={(event) => setLpTokenId(event.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" placeholder="Enter NFT token ID" />
+                </Field>
+                <Button onClick={submitLpClaim} disabled={busy || !walletAddress || walletChainId !== 91342 || !lpTokenId || !lpPoolAddress}>Claim Position Fees</Button>
+              </Panel>
+            </>
+          )}
+          {walletAddress && (
+            <Panel eyebrow="CREATOR & PARTNER REVENUE" title="FeeVault Claims">
+              <p className="panel-description">FeeVault claimable balances are aggregated by fee token and beneficiary, not by individual launch. Creator or Partner rights are checked by the protocol when the claim is simulated.</p>
+              <Field label="Fee Token Address">
+                <input value={feeTokenAddress} onChange={(event) => { setFeeTokenAddress(event.target.value.trim()); setFeeClaimable(null); }} placeholder="0x…" spellCheck="false" autoCapitalize="off" />
+              </Field>
+              <div className="curve-trade-actions">
+                <Button variant="secondary" onClick={checkFeeClaimable} disabled={busy || walletChainId !== 91342}>Check Claimable Fees</Button>
+                <Button onClick={submitFeeClaim} disabled={busy || walletChainId !== 91342 || !feeClaimable || feeClaimable.claimable <= 0n}>Claim to My Wallet</Button>
+              </div>
+              {feeClaimable && <div className="quote-result">
+                <span>FeeVault · Confirmed Block {feeClaimable.blockNumber}</span>
+                <strong>{formatCurveAmount(feeClaimable.claimable, feeClaimable.decimals)} {feeClaimable.symbol}</strong>
+                <small>Fee token {shortAddress(feeTokenAddress)} · Beneficiary {shortAddress(walletAddress)}</small>
+              </div>}
             </Panel>
           )}
         </>
