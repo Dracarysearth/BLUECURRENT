@@ -1,5 +1,12 @@
 import {
   AMMORA_FEE_POLICY_VERSION,
+  AmmoraSwapClient,
+  DammV2Client,
+  ammConcentratedPositionManagerV3Abi,
+  buildClaimFeeVaultFor,
+  createAmmoraDeploymentSource,
+  feeVaultAbi,
+  giwaSepoliaAutoRoutePoolProfiles,
   AmmoraV4MigrationMode,
   AmmoraV4LaunchCurveClient,
   assertAmmoraV4Config,
@@ -15,6 +22,7 @@ import {
   giwaSepoliaAutoRouteDeployment,
   parseAmmoraV4MigratedReceipt,
   parseAmmoraV4SwapReceipt,
+  resolveAmmoraConcentratedPositionFeeClaimReceipt,
   resolveAmmoraFinalizedHead,
   verifyAmmoraV4CoreAtBlock,
 } from '@ammora-protocol/sdk';
@@ -25,9 +33,10 @@ import {
   parseAbiItem,
   parseUnits,
   formatUnits,
+  parseEventLogs,
   zeroAddress,
 } from 'viem';
-import { getPublicClient, CHAIN_ID, ammoraChain } from './ammora.js';
+import { getPublicClient, CHAIN_ID, ammoraChain, deployment } from './ammora.js';
 import { createConnectedWalletClient, getInjectedProvider } from './wallet.js';
 
 const launch = giwaSepoliaAutoRouteDeployment.contracts.launch;
@@ -524,6 +533,211 @@ export async function executeCurveMigration(snapshot, account) {
     blockNumber: String(receipt.blockNumber),
     canonicalPool: migratedEvent.canonicalPool,
     asOfBlock: String(confirmedHead),
+  };
+}
+
+
+export async function quoteGraduatedPool(snapshot, side, amountText, account) {
+  assertAddress(account, 'Wallet address');
+  if (Number(snapshot.state.status) !== 3 || snapshot.state.canonicalPool === zeroAddress) {
+    throw new Error('The selected curve has no confirmed canonical ARL pool.');
+  }
+  const isSell = side === 'sell';
+  const tokenIn = isSell ? snapshot.state.baseToken : snapshot.state.quoteToken;
+  const inputDecimals = isSell ? snapshot.baseDecimals : snapshot.quoteDecimals;
+  const amountIn = parseUnits(String(amountText).trim(), inputDecimals);
+  if (amountIn <= 0n) throw new Error('Trade amount must be positive.');
+  const client = getPublicClient();
+  const swaps = await AmmoraSwapClient.create(client, {
+    deploymentCatalog: { [CHAIN_ID]: deployment },
+  });
+  const prepared = await swaps.prepareExactIn({
+    model: 'concentrated',
+    pool: snapshot.state.canonicalPool,
+    tokenIn,
+    inputAsset: 'erc20',
+    amountIn,
+    payer: account,
+    recipient: account,
+    slippageBps: 100,
+    executionMode: 'direct-wallet',
+  });
+  const output = await Promise.all([
+    client.readContract({ address: prepared.quote.tokenOut, abi: erc20Abi, functionName: 'symbol' }),
+    client.readContract({ address: prepared.quote.tokenOut, abi: erc20Abi, functionName: 'decimals' }),
+  ]);
+  return {
+    amountIn,
+    inputDecimals,
+    inputSymbol: isSell ? snapshot.baseSymbol : snapshot.quoteSymbol,
+    expectedAmountOut: prepared.quote.expectedAmountOut,
+    minimumAmountOut: prepared.quote.minimumAmountOut,
+    outputSymbol: output[0],
+    outputDecimals: output[1],
+    quoteBlockNumber: String(prepared.quote.quoteBlockNumber),
+    approvalCount: prepared.approvalRequirements.length,
+  };
+}
+
+export async function executeGraduatedPoolSwap(snapshot, side, amountText, account) {
+  assertAddress(account, 'Wallet address');
+  await assertLiveWallet(account);
+  const fresh = await inspectCurve(snapshot.curveAddress);
+  if (Number(fresh.state.status) !== 3 || fresh.state.canonicalPool.toLowerCase() !== snapshot.state.canonicalPool.toLowerCase()) {
+    throw new Error('The curve or canonical pool changed after review. Inspect the curve again.');
+  }
+  const isSell = side === 'sell';
+  const tokenIn = isSell ? fresh.state.baseToken : fresh.state.quoteToken;
+  const inputDecimals = isSell ? fresh.baseDecimals : fresh.quoteDecimals;
+  const amountIn = parseUnits(String(amountText).trim(), inputDecimals);
+  if (amountIn <= 0n) throw new Error('Trade amount must be positive.');
+  const client = getPublicClient();
+  const swaps = await AmmoraSwapClient.create(client, {
+    deploymentCatalog: { [CHAIN_ID]: deployment },
+  });
+  const prepared = await swaps.prepareExactIn({
+    model: 'concentrated',
+    pool: fresh.state.canonicalPool,
+    tokenIn,
+    inputAsset: 'erc20',
+    amountIn,
+    payer: account,
+    recipient: account,
+    slippageBps: 100,
+    executionMode: 'direct-wallet',
+  });
+  await assertLiveWallet(account);
+  const walletClient = createConnectedWalletClient(account);
+  const result = await prepared.execute(walletClient, { onStatus: () => undefined });
+  if (!result.hash) throw new Error('SDK swap execution returned no transaction hash.');
+  return {
+    status: 'confirmed',
+    hash: result.hash,
+    amountReceived: result.amountReceived?.toString() ?? null,
+    expectedAmountOut: prepared.quote.expectedAmountOut.toString(),
+    outputSymbol: (await client.readContract({ address: prepared.quote.tokenOut, abi: erc20Abi, functionName: 'symbol' })),
+    outputDecimals: await client.readContract({ address: prepared.quote.tokenOut, abi: erc20Abi, functionName: 'decimals' }),
+  };
+}
+
+export async function readFeeVaultClaimable(tokenAddress, beneficiary) {
+  assertAddress(tokenAddress, 'Fee token');
+  assertAddress(beneficiary, 'Fee beneficiary');
+  const client = getPublicClient();
+  const blockNumber = await resolveAmmoraFinalizedHead([client], giwaSepoliaAutoRoute.finality);
+  await verifyAmmoraV4CoreAtBlock(client, {
+    configRegistry: launch.configRegistry,
+    launchFactory: launch.factory,
+    graduationAdapter: launch.graduationAdapter,
+    feePolicy: launch.feePolicy,
+  }, blockNumber);
+  const feeVault = await client.readContract({
+    address: launch.factory, abi: ammoraLaunchFactoryV4Abi, functionName: 'feeVault', blockNumber,
+  });
+  const [claimable, symbol, decimals] = await Promise.all([
+    client.readContract({ address: feeVault, abi: feeVaultAbi, functionName: 'claimable', args: [tokenAddress, beneficiary], blockNumber }),
+    client.readContract({ address: tokenAddress, abi: erc20Abi, functionName: 'symbol', blockNumber }),
+    client.readContract({ address: tokenAddress, abi: erc20Abi, functionName: 'decimals', blockNumber }),
+  ]);
+  return { feeVault, claimable, symbol, decimals, blockNumber: String(blockNumber) };
+}
+
+export async function claimFeeVault(tokenAddress, account) {
+  assertAddress(account, 'Fee beneficiary');
+  await assertLiveWallet(account);
+  const info = await readFeeVaultClaimable(tokenAddress, account);
+  if (info.claimable <= 0n) throw new Error('No claimable balance is available for this fee token and wallet.');
+  const transaction = buildClaimFeeVaultFor(tokenAddress, account, account);
+  const client = getPublicClient();
+  await client.call({ account, to: info.feeVault, data: transaction.data });
+  await assertLiveWallet(account);
+  const walletClient = createConnectedWalletClient(account);
+  const hash = await walletClient.sendTransaction({
+    account, to: info.feeVault, data: transaction.data, chain: ammoraChain,
+  });
+  const receipt = await client.waitForTransactionReceipt({ hash });
+  if (receipt.status !== 'success') return { status: 'reverted', hash };
+  const transfers = parseEventLogs({ abi: erc20Abi, eventName: 'Transfer', logs: receipt.logs, strict: false })
+    .filter((log) => log.address.toLowerCase() === tokenAddress.toLowerCase()
+      && log.args.from?.toLowerCase() === info.feeVault.toLowerCase()
+      && log.args.to?.toLowerCase() === account.toLowerCase());
+  const paid = transfers.reduce((sum, log) => sum + log.args.value, 0n);
+  if (paid <= 0n || paid !== info.claimable) {
+    throw new Error('Fee claim receipt transfer does not reconcile with the reviewed FeeVault claimable amount. Keep the transaction hash for review.');
+  }
+  return { status: 'confirmed', hash, paid: paid.toString(), symbol: info.symbol, decimals: info.decimals };
+}
+
+export async function claimConcentratedPositionFees(poolAddress, tokenIdText, account) {
+  assertAddress(poolAddress, 'ARL pool');
+  assertAddress(account, 'Connected wallet');
+  if (!/^[1-9]\\d*$/.test(String(tokenIdText))) throw new Error('Enter the manager NFT token ID as a positive integer.');
+  const tokenId = BigInt(tokenIdText);
+  await assertLiveWallet(account);
+  const client = getPublicClient();
+  const blockNumber = await resolveAmmoraFinalizedHead([client], giwaSepoliaAutoRoute.finality);
+  const manager = launch.concentratedPositionManager;
+  const owner = await client.readContract({
+    address: manager, abi: ammConcentratedPositionManagerV3Abi,
+    functionName: 'ownerOf', args: [tokenId], blockNumber,
+  });
+  const position = await client.readContract({
+    address: manager, abi: ammConcentratedPositionManagerV3Abi,
+    functionName: 'getPosition', args: [tokenId], blockNumber,
+  });
+  if (position.pool.toLowerCase() !== poolAddress.toLowerCase()) throw new Error('The NFT position does not belong to the supplied ARL pool.');
+  const sdk = new DammV2Client(
+    client, poolAddress, 'concentrated', launch.concentratedFactory,
+    launch.concentratedPositionManager,
+    {
+      deploymentSource: createAmmoraDeploymentSource([deployment]),
+      factoryProfiles: giwaSepoliaAutoRoutePoolProfiles,
+    },
+  );
+  const poolState = await sdk.getPoolState();
+  const [simulation, baseSymbol, baseDecimals, quoteSymbol, quoteDecimals] = await Promise.all([
+    client.simulateContract({
+      abi: ammConcentratedPositionManagerV3Abi,
+      account,
+      address: manager,
+      functionName: 'claimPositionFees',
+      args: [tokenId, owner],
+      blockNumber,
+    }),
+    client.readContract({ address: poolState.baseToken, abi: erc20Abi, functionName: 'symbol', blockNumber }),
+    client.readContract({ address: poolState.baseToken, abi: erc20Abi, functionName: 'decimals', blockNumber }),
+    client.readContract({ address: poolState.quoteToken, abi: erc20Abi, functionName: 'symbol', blockNumber }),
+    client.readContract({ address: poolState.quoteToken, abi: erc20Abi, functionName: 'decimals', blockNumber }),
+  ]);
+  const [claimableBase, claimableQuote] = simulation.result;
+  if (claimableBase === 0n && claimableQuote === 0n) throw new Error('This position currently has no claimable fees.');
+  const plan = await sdk.planClaimManagedConcentratedFees(tokenId, owner, account);
+  await client.call({ account, to: plan.to, data: plan.data, blockNumber });
+  await assertLiveWallet(account);
+  const walletClient = createConnectedWalletClient(account);
+  const hash = await walletClient.sendTransaction({
+    account, to: plan.to, data: plan.data, chain: ammoraChain,
+  });
+  const receipt = await client.waitForTransactionReceipt({ hash });
+  if (receipt.status !== 'success') return { status: 'reverted', hash };
+  const paid = resolveAmmoraConcentratedPositionFeeClaimReceipt({
+    chainId: CHAIN_ID,
+    receipt,
+    expectedTransactionHash: hash,
+    positionManager: manager,
+    tokenId,
+    recipient: owner,
+  });
+  return {
+    status: 'confirmed',
+    hash,
+    owner,
+    baseSymbol,
+    baseDecimals,
+    quoteSymbol,
+    quoteDecimals,
+    baseAmount: paid.baseAmount.toString(),
+    quoteAmount: paid.quoteAmount.toString(),
   };
 }
 
