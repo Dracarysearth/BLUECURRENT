@@ -336,7 +336,11 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
                 <div className="readout-line"><span>Locked Base Vesting</span><strong>{formatCurveAmount(configPreview.economics.lockedBaseRaw, configPreview.tokenDecimals)} tokens</strong></div>
                 <div className="readout-line"><span>Quote Surplus to Protocol</span><strong>{formatCurveAmount(configPreview.economics.quoteSurplusToProtocolRaw, configPreview.quoteDecimals)} {configPreview.quoteSymbol}</strong></div>
                 <div className="readout-line"><span>Total Token Supply</span><strong>{formatCurveAmount(configPreview.economics.totalSupplyRaw, configPreview.tokenDecimals)} tokens</strong></div>
-                <div className="inline-warning">This preview inherits the template's fee schedule, recipients, vesting and LP policy. Review those immutable fields before creating the Config. Config creation is a separate wallet transaction; it does not create a token.</div>
+                <details className="config-json-review">
+                  <summary>Review Full Immutable Config & Curve</summary>
+                  <pre>{JSON.stringify({ config: configPreview.config, curve: configPreview.curve }, (key, value) => typeof value === 'bigint' ? value.toString() : value, 2)}</pre>
+                </details>
+                <div className="inline-warning">This preview inherits the template's fee schedule, recipients, vesting and LP policy. Review the full Config above before creating it. Config creation is a separate wallet transaction; it does not create a token.</div>
                 <Button onClick={submitConfig} disabled={busy || !walletAddress || walletChainId !== 91342} icon="wallet">Create Config with Wallet</Button>
               </div>
             )}
