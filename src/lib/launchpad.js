@@ -565,7 +565,27 @@ export async function executeFinalCurveFill(snapshot, amountText, account) {
     requestedAmountIn: amountIn,
     minimumAmountOut: plan.quote.minimumAmountOut,
   });
+  const confirmedHead = await resolveAmmoraFinalizedHead([client], giwaSepoliaAutoRoute.finality);
+  if (confirmedHead < receipt.blockNumber) {
+    return {
+      status: 'confirmed_unreconciled',
+      hash,
+      blockNumber: String(receipt.blockNumber),
+      consumedAmountIn: parsed.consumedAmountIn.toString(),
+      amountOut: parsed.amountOut.toString(),
+      amountLeft: parsed.amountLeft.toString(),
+      fee: parsed.fee.toString(),
+      quoteDecimals: snapshot.quoteDecimals,
+      quoteSymbol: snapshot.quoteSymbol,
+      baseDecimals: snapshot.baseDecimals,
+      baseSymbol: snapshot.baseSymbol,
+      message: 'Final-fill receipt succeeded but is not yet inside the SDK confirmation window. Keep this hash; do not repeat the final fill.',
+    };
+  }
   const refreshed = await inspectCurve(snapshot.curveAddress);
+  if (Number(refreshed.state.status) !== 2 && Number(refreshed.state.status) !== 3) {
+    throw new Error('Final-fill receipt and confirmed curve status do not agree. Keep the transaction hash for manual reconciliation.');
+  }
   return {
     status: 'confirmed',
     hash,
