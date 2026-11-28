@@ -3,11 +3,13 @@ import { Button, EmptyState, Field, Panel, SectionTitle, Status } from '../compo
 import Icon from '../components/Icons.jsx';
 import LiquidityLab from './LiquidityLab.jsx';
 import {
+  createNewConfig,
   discoverRecentLaunches,
   executeCurveMigration,
   executeCurveSwap,
   formatCurveAmount,
   inspectCurve,
+  previewNewConfig,
   quoteCurveInput,
 } from '../lib/launchpad.js';
 import { shortAddress } from '../lib/wallet.js';
@@ -16,6 +18,10 @@ const statusLabel = { 0: 'Uninitialized', 1: 'Active', 2: 'Ready to Migrate', 3:
 
 export default function Launchpad({ configReview, onNavigate, walletAddress, walletChainId, onConnect }) {
   const [section, setSection] = useState('terminal');
+  const [templateId, setTemplateId] = useState('');
+  const [saleSupply, setSaleSupply] = useState('');
+  const [quoteThreshold, setQuoteThreshold] = useState('');
+  const [configPreview, setConfigPreview] = useState(null);
   const [launches, setLaunches] = useState([]);
   const [scanWarnings, setScanWarnings] = useState([]);
   const [scanBlock, setScanBlock] = useState('');
@@ -131,6 +137,37 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
     }
   };
 
+  const buildConfigPreview = async () => {
+    if (!walletAddress || walletChainId !== 91342) {
+      setError('Connect a wallet on GIWA Sepolia to preview a Config with its immutable owner address.');
+      return;
+    }
+    setBusy(true); setError(''); setMessage(''); setConfigPreview(null);
+    try {
+      const result = await previewNewConfig({ templateId, saleSupplyText: saleSupply, quoteThresholdText: quoteThreshold, owner: walletAddress });
+      setConfigPreview(result);
+      setMessage('SDK validation and economic reconciliation passed at confirmed block ' + result.blockNumber + '. This is a preview; no Config has been created yet.');
+    } catch (cause) {
+      setError(cause?.shortMessage || cause?.message || 'Config preview failed.');
+    } finally { setBusy(false); }
+  };
+
+  const submitConfig = async () => {
+    if (!configPreview || !walletAddress || walletChainId !== 91342) return;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const result = await createNewConfig(configPreview, walletAddress);
+      if (result.status === 'reverted') {
+        setMessage('Config creation transaction reverted. No Config is recorded as created.');
+      } else {
+        setMessage('New Config #' + result.configId + ' created and verified against Registry storage. Hash: ' + result.configHash);
+        setConfigPreview(null);
+      }
+    } catch (cause) {
+      setError(cause?.shortMessage || cause?.message || 'Config creation failed before confirmation.');
+    } finally { setBusy(false); }
+  };
+
   const progressLabel = useMemo(() => {
     if (!progress) return '—';
     return Math.min(100, progress.progressBps / 100).toFixed(2) + '%';
@@ -152,10 +189,58 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
         <button className={section === 'policy' ? 'active' : ''} onClick={() => setSection('policy')} role="tab" aria-selected={section === 'policy'}>
           <Icon name="shield" size={16} /> Config Policy
         </button>
+        <button className={section === 'builder' ? 'active' : ''} onClick={() => setSection('builder')} role="tab" aria-selected={section === 'builder'}>
+          <Icon name="plus" size={16} /> Config Builder
+        </button>
       </div>
 
       {section === 'policy' ? (
         <LiquidityLab configReview={configReview} onNavigate={onNavigate} />
+      ) : section === 'builder' ? (
+        <>
+          <Panel eyebrow="IMMUTABLE V4 CONFIG" title="Build a New Config">
+            <p className="panel-description">Derive a new concentrated-graduation Config from an enabled, reviewed template. The SDK calculates the curve, destination liquidity, migration base reserve, vesting allocation and total supply together. No token is created in this step.</p>
+            <div className="config-builder-grid">
+              <Field label="Template Config ID" hint="Choose an enabled template after reviewing its complete on-chain policy. Config #6 is blocked.">
+                <input value={templateId} onChange={(event) => { setTemplateId(event.target.value.replace(/[^0-9]/g, '')); setConfigPreview(null); }} inputMode="numeric" placeholder="Enter Config ID" />
+              </Field>
+              <Field label="Sale Allocation" hint="Human-readable token units; SDK converts using template decimals.">
+                <input value={saleSupply} onChange={(event) => { setSaleSupply(event.target.value); setConfigPreview(null); }} inputMode="decimal" placeholder="e.g. 700000000" />
+              </Field>
+              <Field label="Graduation Quote Threshold" hint="Human-readable WETH units.">
+                <input value={quoteThreshold} onChange={(event) => { setQuoteThreshold(event.target.value); setConfigPreview(null); }} inputMode="decimal" placeholder="e.g. 10" />
+              </Field>
+              <Field label="Immutable Config Owner" hint="The connected wallet becomes Config owner.">
+                <input value={walletAddress || ''} readOnly placeholder="Connect Wallet" />
+              </Field>
+            </div>
+            <div className="curve-trade-actions">
+              {!walletAddress && <Button variant="secondary" onClick={onConnect}>Connect Wallet</Button>}
+              <Button onClick={buildConfigPreview} disabled={busy || !templateId || !saleSupply || !quoteThreshold || !walletAddress || walletChainId !== 91342} icon="shield">Validate & Preview Config</Button>
+            </div>
+            {configPreview && (
+              <div className="config-economics">
+                <div className="config-economics-heading">
+                  <div><span className="eyebrow">SDK-VALIDATED ECONOMICS</span><strong>Graduation Reconciliation</strong></div>
+                  <Status tone="success">Preview Passed</Status>
+                </div>
+                <div className="readout-line"><span>Template Hash</span><strong className="mono">{configPreview.templateHash.slice(0, 14)}…</strong></div>
+                <div className="readout-line"><span>Confirmed Block</span><strong className="mono">{configPreview.blockNumber}</strong></div>
+                <div className="readout-line"><span>Sale Allocation</span><strong>{formatCurveAmount(configPreview.economics.saleAllocationRaw, configPreview.tokenDecimals)} tokens</strong></div>
+                <div className="readout-line"><span>Gross Migration Base</span><strong>{formatCurveAmount(configPreview.economics.grossMigrationBaseRaw, configPreview.tokenDecimals)} tokens</strong></div>
+                <div className="readout-line"><span>Gross Migration Quote</span><strong>{formatCurveAmount(configPreview.economics.grossMigrationQuoteRaw, configPreview.quoteDecimals)} {configPreview.quoteSymbol}</strong></div>
+                <div className="readout-line"><span>Migration Quote Fee</span><strong>{formatCurveAmount(configPreview.economics.migrationQuoteFeeRaw, configPreview.quoteDecimals)} {configPreview.quoteSymbol}</strong></div>
+                <div className="readout-line"><span>Locked Base Vesting</span><strong>{formatCurveAmount(configPreview.economics.lockedBaseRaw, configPreview.tokenDecimals)} tokens</strong></div>
+                <div className="readout-line"><span>Quote Surplus to Protocol</span><strong>{formatCurveAmount(configPreview.economics.quoteSurplusToProtocolRaw, configPreview.quoteDecimals)} {configPreview.quoteSymbol}</strong></div>
+                <div className="readout-line"><span>Total Token Supply</span><strong>{formatCurveAmount(configPreview.economics.totalSupplyRaw, configPreview.tokenDecimals)} tokens</strong></div>
+                <div className="inline-warning">This preview inherits the template's fee schedule, recipients, vesting and LP policy. Review those immutable fields before creating the Config. Config creation is a separate wallet transaction; it does not create a token.</div>
+                <Button onClick={submitConfig} disabled={busy || !walletAddress || walletChainId !== 91342} icon="wallet">Create Config with Wallet</Button>
+              </div>
+            )}
+          </Panel>
+          {error && <div className="inline-error" role="alert">{error}</div>}
+          {message && <div className="inline-success" role="status">{message}</div>}
+        </>
       ) : (
         <>
           <Panel eyebrow="ON-CHAIN DISCOVERY" title="Recent Ammora Launches" action={<Button variant="secondary" onClick={refreshLaunches} disabled={scanning} icon="refresh">{scanning ? 'Scanning…' : 'Refresh'}</Button>}>
