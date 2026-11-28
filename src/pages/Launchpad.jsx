@@ -133,13 +133,16 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
       const result = await executeFinalCurveFill(snapshot, amount, walletAddress);
       if (result.status === 'reverted') {
         setMessage('Final-fill transaction reverted. The curve was not advanced by this transaction.');
+      } else if (result.status === 'confirmed_unreconciled') {
+        setMessage(result.message + ' Transaction ' + result.hash);
       } else {
-        setMessage('Final fill confirmed. Consumed ' + formatCurveAmount(result.consumedAmountIn, result.quoteDecimals) + ' ' + result.quoteSymbol +
+        const confirmationMessage = 'Final fill confirmed. Consumed ' + formatCurveAmount(result.consumedAmountIn, result.quoteDecimals) + ' ' + result.quoteSymbol +
           '; unused input refunded: ' + formatCurveAmount(result.amountLeft, result.quoteDecimals) + ' ' + result.quoteSymbol +
           '; output: ' + formatCurveAmount(result.amountOut, result.baseDecimals) + ' ' + result.baseSymbol +
-          '. Transaction ' + result.hash);
+          '. Transaction ' + result.hash;
         setQuote(null);
         await loadCurve(snapshot.curveAddress);
+        setMessage(confirmationMessage);
       }
     } catch (cause) {
       setError(cause?.shortMessage || cause?.message || 'Final fill failed before confirmation.');
