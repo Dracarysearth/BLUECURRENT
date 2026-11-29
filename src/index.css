@@ -2200,3 +2200,50 @@ select:focus-visible, textarea:focus-visible {
     padding: 17px;
   }
 }
+
+
+/* High-specificity layout override for Token Studio desktop columns. */
+@media (min-width: 981px) {
+  .studio-layout.studio-layout--balanced {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.08fr) minmax(390px, .92fr) !important;
+    gap: 22px !important;
+    align-items: start !important;
+    width: 100%;
+  }
+  .studio-layout.studio-layout--balanced > .page-stack,
+  .studio-layout.studio-layout--balanced > aside {
+    min-width: 0;
+    width: 100%;
+  }
+  .studio-layout.studio-layout--balanced > aside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    align-self: start;
+    position: sticky;
+    top: 88px;
+  }
+  .studio-layout.studio-layout--balanced > aside > .panel {
+    width: 100%;
+    min-width: 0;
+    padding: 20px;
+  }
+}
+@media (min-width: 901px) and (max-width: 980px) {
+  .studio-layout.studio-layout--balanced {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 18px !important;
+  }
+  .studio-layout.studio-layout--balanced > aside {
+    display: grid;
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    min-width: 0;
+  }
+  .studio-layout.studio-layout--balanced > aside > .panel {
+    min-width: 0;
+  }
+}
