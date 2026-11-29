@@ -2105,3 +2105,98 @@ select:focus-visible, textarea:focus-visible {
   white-space: pre;
   -webkit-overflow-scrolling: touch;
 }
+
+
+/* Desktop layout balance: give Token Studio's live preview enough room. */
+@media (min-width: 1181px) {
+  .studio-layout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(360px, .95fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .studio-layout > .page-stack,
+  .studio-layout > aside,
+  .studio-layout > aside > .panel {
+    min-width: 0;
+  }
+  .studio-layout > aside {
+    position: sticky;
+    top: 90px;
+    align-self: start;
+    gap: 16px;
+  }
+  .studio-layout > aside > .panel {
+    padding: 19px;
+  }
+  .studio-layout .field-label {
+    font-size: 11px;
+  }
+  .studio-layout .field-hint {
+    font-size: 10px;
+    line-height: 1.55;
+  }
+  .studio-layout .field input,
+  .studio-layout .field select,
+  .studio-layout .field textarea {
+    font-size: 12px;
+  }
+  .scope-list > div {
+    font-size: 10px;
+    line-height: 1.65;
+  }
+  .scope-list b {
+    font-size: 10px;
+    overflow-wrap: anywhere;
+  }
+  .token-preview-card p {
+    font-size: 10px;
+    line-height: 1.7;
+  }
+  .token-preview-meta {
+    font-size: 9px;
+  }
+  .token-preview-meta strong {
+    font-size: 10px;
+  }
+
+  .review-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(340px, .95fr);
+    gap: 20px;
+  }
+}
+
+@media (min-width: 981px) and (max-width: 1180px) {
+  .studio-layout {
+    grid-template-columns: minmax(0, 1.05fr) minmax(340px, .95fr);
+    gap: 18px;
+  }
+  .studio-layout > aside {
+    gap: 14px;
+  }
+  .studio-layout > aside > .panel {
+    padding: 17px;
+  }
+  .review-grid {
+    grid-template-columns: minmax(0, 1.08fr) minmax(320px, .92fr);
+    gap: 18px;
+  }
+}
+
+/* At narrower laptop widths, stack the form and keep the two preview cards balanced. */
+@media (min-width: 901px) and (max-width: 980px) {
+  .studio-layout,
+  .review-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .studio-layout > aside {
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 16px;
+  }
+  .studio-layout > aside > .panel {
+    min-width: 0;
+    padding: 17px;
+  }
+}
