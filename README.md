@@ -126,7 +126,7 @@ Private keys are never requested or stored. Wallet account and chain changes are
 
 ## Vercel
 
-Production: https://ammora-blueprint.vercel.app
+Production: https://blueprint-sy-6939.vercel.app
 
 The dashboard links to the official Ammora launchpad guide and public SDK example repository for reviewers. This repository is an independent community build and does not claim official Ammora endorsement or distribute competition SBTs.
 
