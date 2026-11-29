@@ -32,7 +32,7 @@ export default function TokenStudio({
     <div className="page-stack">
       <SectionTitle kicker="TOKEN SETUP / 02" title="Token Studio" description="Prepare your token details, inspect a live V4 Config and review the exact settings that will govern the launch." right={<Status tone={usable ? 'success' : 'neutral'}>{usable ? 'Config Verified' : 'Review Required'}</Status>} />
 
-      <div className="studio-layout">
+      <div className="studio-layout studio-layout--balanced">
         <div className="page-stack">
           <Panel eyebrow="01 / TOKEN DETAILS" title="Token Information">
             <div className="form-grid">
