@@ -37,7 +37,7 @@ export default function TokenStudio({
           <Panel eyebrow="01 / TOKEN DETAILS" title="Token Information">
             <div className="form-grid">
               <Field label="Token Name">
-                <input value={form.name} onChange={(event) => update('name', event.target.value)} placeholder="e.g. Ammora Blueprint" maxLength={64} />
+                <input value={form.name} onChange={(event) => update('name', event.target.value)} placeholder="e.g. Example Token" maxLength={64} />
               </Field>
               <Field label="Token Symbol" hint="2–12 alphanumeric characters">
                 <input value={form.symbol} onChange={(event) => update('symbol', event.target.value.toUpperCase())} placeholder="e.g. BLUE" maxLength={12} />

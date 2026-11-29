@@ -1,8 +1,8 @@
-# AMMORA BLUEPRINT
+# BLUEPRINT
 
 **Design. Configure. Deploy.**
 
-An independent community-built launch workspace for Ammora on GIWA Sepolia (chain ID 91342). This is not an official Ammora product and is not a copy of GIWORA.
+An independent, community-built launch workspace branded BLUEPRINT and built with the Ammora SDK for GIWA Sepolia (chain ID 91342). It is not an official Ammora product and is not a copy of GIWORA.
 
 ## Requirements
 

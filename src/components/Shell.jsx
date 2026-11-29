@@ -24,7 +24,7 @@ export default function Shell({
       <aside className="sidebar">
         <button className="brand-lockup" onClick={() => onNavigate('dashboard')} aria-label="Go to Dashboard">
           <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
-          <span className="brand-copy"><strong>AMMORA</strong><small>BLUEPRINT</small></span>
+          <span className="brand-copy"><strong>BLUEPRINT</strong><small>GIWA WORKSPACE</small></span>
         </button>
         <div className="sidebar-caption">OPERATING CONSOLE</div>
         <nav className="primary-nav" aria-label="Primary navigation">
@@ -51,8 +51,8 @@ export default function Shell({
 
       <main className="main-column" id="main-content" tabIndex="-1">
         <header className="topbar">
-          <button className="mobile-brand-lockup" onClick={() => onNavigate('dashboard')} aria-label="Go to Dashboard"><span className="brand-mark" aria-hidden="true"><span /><span /><span /></span><span className="brand-copy"><strong>BLUEPRINT</strong><small>AMMORA V4 WORKSPACE</small></span></button>
-          <div className="breadcrumb"><span>AMMORA BLUEPRINT</span><b>/</b><strong>{navigation.find((item) => item.id === page)?.label || 'Workspace'}</strong></div>
+          <button className="mobile-brand-lockup" onClick={() => onNavigate('dashboard')} aria-label="Go to Dashboard"><span className="brand-mark" aria-hidden="true"><span /><span /><span /></span><span className="brand-copy"><strong>BLUEPRINT</strong><small>GIWA V4 WORKSPACE</small></span></button>
+          <div className="breadcrumb"><span>BLUEPRINT</span><b>/</b><strong>{navigation.find((item) => item.id === page)?.label || 'Workspace'}</strong></div>
           <div className="topbar-actions">
             <Status tone={walletAddress && correctNetwork ? 'success' : walletAddress ? 'warning' : 'neutral'}>
               {walletAddress ? (correctNetwork ? 'Wallet Connected' : 'Network Mismatch') : 'Wallet Not Connected'}
@@ -69,7 +69,7 @@ export default function Shell({
         {notice && <div className="notice-banner"><Icon name="shield" size={16} /><span>{notice}</span></div>}
         <div className="page-content">{children}</div>
         <footer className="main-footer">
-          <span>AMMORA BLUEPRINT <b>·</b> INDEPENDENT COMMUNITY BUILD</span>
+          <span>BLUEPRINT <b>·</b> INDEPENDENT COMMUNITY BUILD</span>
           <span>GIWA Sepolia · Chain {CHAIN_ID}</span>
           <a href="https://docs.ammora.org/" target="_blank" rel="noreferrer">OFFICIAL SDK DOCUMENTATION <Icon name="external" size={12} /></a>
         </footer>

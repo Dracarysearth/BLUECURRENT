@@ -1655,7 +1655,7 @@ select:focus-visible, textarea:focus-visible {
 }
 
 
-/* AMMORA BLUEPRINT identity lockup: visible on the home screen at every breakpoint. */
+/* BLUEPRINT identity lockup: visible on the home screen at every breakpoint. */
 .brand-mark {
   position: relative;
   display: flex;

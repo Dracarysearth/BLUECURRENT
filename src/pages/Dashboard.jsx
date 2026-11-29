@@ -19,7 +19,7 @@ export default function Dashboard({
   return (
     <div className="page-stack">
       <SectionTitle
-        kicker="AMMORA V4 WORKSPACE / 01"
+        kicker="BLUEPRINT / V4 WORKSPACE / 01"
         title="A Clearer Path from Config to Launch"
         description="Inspect immutable launch settings, verify the GIWA deployment and review each transaction before approving it in your wallet."
         right={<div className="hero-tag"><span className="hero-tag-dot" />TESTNET ENVIRONMENT</div>}
@@ -39,7 +39,7 @@ export default function Dashboard({
         </div>
         <div className="blueprint-art" aria-hidden="true">
           <div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit orbit-three" />
-          <div className="blueprint-core"><span className="core-top">AMMORA</span><strong>AB</strong><span className="core-bottom">V4 / 91342</span></div>
+          <div className="blueprint-core"><span className="core-top">BLUEPRINT</span><strong>BP</strong><span className="core-bottom">V4 / 91342</span></div>
           <span className="art-node node-a" /><span className="art-node node-b" /><span className="art-node node-c" />
           <span className="art-label art-label-a">CONFIG / V4</span><span className="art-label art-label-b">EXECUTION LAYER</span>
         </div>

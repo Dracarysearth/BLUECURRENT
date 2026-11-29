@@ -279,7 +279,7 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
   return (
     <div className="page-stack">
       <SectionTitle
-        kicker="AMMORA V4 / LIVE WORKSPACE"
+        kicker="V4 / LIVE WORKSPACE"
         title="Launchpad & Curve Terminal"
         description="Discover launches from the selected V4 factory, inspect live ALC state, request SDK quotes and trade only when the curve is Active."
         right={<div className="hero-tag"><span className="hero-tag-dot" />GIWA SEPOLIA · TESTNET</div>}
@@ -350,7 +350,7 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
         </>
       ) : (
         <>
-          <Panel eyebrow="ON-CHAIN DISCOVERY" title="Recent Ammora Launches" action={<Button variant="secondary" onClick={refreshLaunches} disabled={scanning} icon="refresh">{scanning ? 'Scanning…' : 'Refresh'}</Button>}>
+          <Panel eyebrow="ON-CHAIN DISCOVERY" title="Recent V4 Launches" action={<Button variant="secondary" onClick={refreshLaunches} disabled={scanning} icon="refresh">{scanning ? 'Scanning…' : 'Refresh'}</Button>}>
             <p className="panel-description">LaunchCreated events are read from the SDK-selected auto-route V4 factory. This list is limited to the most recent 100,000 blocks; it is not a global token directory.</p>
             {scanBlock && <div className="readout-line"><span>Scanned through block</span><strong className="mono">{scanBlock}</strong></div>}
             {scanWarnings.length > 0 && <div className="inline-warning">{scanWarnings.length} block range(s) could not be read. The list may be incomplete; refresh after RPC recovery.</div>}
