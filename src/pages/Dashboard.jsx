@@ -90,8 +90,8 @@ export default function Dashboard({
           </article>
           <article className="execution-step is-limited">
             <span className="execution-number">04</span>
-            <div><strong>Trading and Graduation</strong><small>Not included in this release</small></div>
-            <span className="execution-state">NOT INCLUDED</span>
+            <div><strong>Trading & Post-Launch Tools</strong><small>State-gated ALC/ARL swaps, final fill, migration and fee claims</small></div>
+            <span className="execution-state">SCOPED</span>
           </article>
         </div>
       </section>
@@ -143,24 +143,26 @@ export default function Dashboard({
           <div>
             <Status tone="success">Implemented</Status>
             <ul>
-              <li>GIWA Sepolia chain and SDK deployment identity checks</li>
-              <li>V4 Config reads at a confirmed block, with deployment runtime and source checks before launch review</li>
-              <li>SDK-based token and pre-graduation curve creation</li>
-              <li>Wallet simulation, explicit signing and receipt/event reconciliation</li>
+              <li>GIWA Sepolia identity checks and confirmed-block V4 Config inspection</li>
+              <li>SDK Config Builder plus separate token and pre-graduation curve creation</li>
+              <li>Active-curve ALC quotes/swaps and graduation-boundary final fill</li>
+              <li>ReadyToMigrate transaction flow with receipt and canonical-pool verification</li>
+              <li>Post-migration concentrated ARL swaps through AmmoraSwapClient</li>
+              <li>Creator/Partner FeeVault claims and manual NFT-based LP fee claims</li>
             </ul>
           </div>
           <div>
             <Status tone="warning">Not in this release</Status>
             <ul>
-              <li>ALC swap quotes and pre-graduation trading</li>
-              <li>Final fill, graduation and migration recovery</li>
-              <li>ARL pool / LP position management</li>
-              <li>Creator, Partner and LP fee claims</li>
-              <li>On-chain Config authoring</li>
+              <li>Atomic Config + token + first-buy creation</li>
+              <li>Compounding or unknown migration modes</li>
+              <li>LP position creation, add/remove/rebalance and vesting administration</li>
+              <li>AFS fee-split vault administration and automatic wallet NFT discovery</li>
+              <li>Aggregation-router/native-route execution and network-wide analytics</li>
             </ul>
           </div>
         </div>
-        <div className="integrity-note"><Icon name="shield" size={16} /><span>“Auto-route” is the SDK deployment-generation name. This release sends the V4 Launch Factory call only; it does not provide aggregation-router or native-route execution. Read the <a href="https://docs.ammora.org/guides/launchpad" target="_blank" rel="noreferrer">official launchpad lifecycle guide</a> for the remaining stages.</span></div>
+        <div className="integrity-note"><Icon name="shield" size={16} /><span>“Auto-route” is the SDK deployment-profile name, not an aggregation-router executor. Token creation uses the V4 Launch Factory; curve swaps, final fill, migration, ARL swaps and fee claims are separate direct-wallet actions. Aggregation-router and native-route execution are not implemented. Read the <a href="https://docs.ammora.org/guides/launchpad" target="_blank" rel="noreferrer">official launchpad lifecycle guide</a> for the full protocol lifecycle.</span></div>
       </Panel>
 
       <Panel eyebrow="FOR REVIEWERS & BUILDERS" title="Technical References" action={<Status tone="success">Public source</Status>}>
@@ -181,7 +183,7 @@ export default function Dashboard({
             <Icon name="external" size={15} />
           </a>
         </div>
-        <div className="integrity-note"><Icon name="shield" size={16} /><span>This is an independent community build, not an official Ammora product. The current release creates a V4 token and pre-graduation curve; unsupported lifecycle actions are disclosed rather than simulated in the UI.</span></div>
+        <div className="integrity-note"><Icon name="shield" size={16} /><span>This is an independent community build, not an official Ammora product. Token launch and post-launch tools are separate, state-gated wallet operations; the app does not imply that every curve, pool or account is eligible.</span></div>
       </Panel>
 
       <Panel eyebrow="RECENT ACTIVITY" title="Latest Launch Activity" action={<Button variant="ghost" onClick={() => onNavigate('activity')}>View Activity <Icon name="arrow" size={14} /></Button>}>

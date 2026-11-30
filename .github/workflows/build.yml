@@ -1,4 +1,4 @@
-name: Build AMMORA BLUEPRINT
+name: Build BLUEPRINT
 
 on:
   push:

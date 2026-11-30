@@ -48,23 +48,32 @@ Use a dedicated test wallet on GIWA Sepolia and review the network, Config and t
 - src/pages/: Dashboard, Token Studio, Config Policy, Transaction Review, Draft Library and Activity Log.
 - src/lib/storage.js: browser-local drafts and this browser's transaction journal. There is no application backend or private-key custody in this release.
 
-The current release now includes the following SDK-backed V4 workflow on GIWA Sepolia:
+## SDK-backed workflows in this release
 
-- Derive a new immutable Config from an enabled, reviewed concentrated/WETH template. The SDK builds the single-segment curve and reconciles sale allocation, migration reserves, post-migration liquidity, vesting and total supply before a wallet transaction is offered.
-- Inspect an existing on-chain Config and create a token plus ALC curve through the SDK.
-- Discover recent LaunchCreated events from the selected auto-route factory.
-- Inspect curve provenance, fee-policy binding, reserves, status and graduation progress at a confirmed SDK snapshot.
-- Trade pre-graduation curves with full-fill-only orders, exact ERC-20 approval, 1% slippage, simulation and receipt event reconciliation.
-- Migrate only curves already reporting ReadyToMigrate; verify the migration event against the canonical pool in confirmed curve state.
-- Trade the canonical concentrated ARL pool through AmmoraSwapClient.
-- Read and claim Creator/Partner FeeVault balances by fee token and beneficiary.
-- Claim fees from a supplied concentrated-position manager NFT after checking pool binding, caller authority and receipt payment.
+The following workflows are implemented in the application and exposed through the Launchpad workspace. Availability is state- and network-dependent: a control being present does not make every Config, curve, pool or wallet eligible.
+
+- **Config Builder:** Preview and create a new immutable V4 Config from an enabled, reviewed concentrated/WETH template. The SDK derives the curve, destination liquidity, migration reserves, vesting allocation and total supply, then the app verifies the creation receipt against Registry storage.
+- **Config inspection and token launch:** Inspect an existing on-chain Config at a confirmed block, apply the supported GIWA V4 policy gates, prepare the SDK-built token and pre-graduation curve transaction, simulate it, and reconcile the LaunchCreated event with the reviewed Config identity.
+- **Launch discovery and curve inspection:** Scan the most recent 100,000 blocks for LaunchCreated events and inspect a curve's factory provenance, fee-policy binding, reserves, status and graduation progress at a confirmed block.
+- **Pre-graduation ALC trading:** Request confirmed-block buy/sell quotes for Active curves. Ordinary orders must fill completely; execution rebuilds the quote against fresh state, applies 1% slippage protection, requests only the required ERC-20 allowance, simulates the call and verifies the swap receipt.
+- **Graduation-boundary final fill:** Prepare a separate final-fill transaction only when the SDK classifies a buy as reaching the graduation boundary. The input is a maximum; the app parses consumed input, unused input/refund and output, then checks the resulting curve status.
+- **Concentrated migration:** Submit migration as a separate wallet transaction only after the curve reports ReadyToMigrate. The migration receipt event is checked against the curve's confirmed status and canonical pool.
+- **Post-migration ARL swaps:** Request and execute concentrated-pool swaps through AmmoraSwapClient in direct-wallet mode, with 1% slippage and the SDK-managed approval/execution plan.
+- **Creator/Partner FeeVault claims:** Read claimable fees for a specified fee token and beneficiary, submit a wallet claim, and reconcile the received token transfers and remaining FeeVault balance.
+- **ARL LP position fee claims:** Claim fees for a supplied concentrated-position manager NFT token ID and pool. The app checks NFT ownership and pool binding, simulates the claim and verifies token transfers to the NFT owner.
 
 ## Explicit limitations
 
-This is not every feature in the Ammora SDK. The current release does not implement atomic Config + token + first-buy creation, compounding graduation, LP position creation/add/remove/rebalance, vesting administration, AFS fee-split vaults, or automated wallet NFT position discovery. LP fee claims require the user to supply the manager NFT token ID and its pool. Config Builder currently supports WETH-quoted concentrated templates only and blocks the affected Config #6 and unqualified test-observation Config #10. Wallet connection supports injected EIP-1193 providers and Reown WalletConnect. Mobile WalletConnect requires a project ID from Reown Cloud configured as `VITE_WALLETCONNECT_PROJECT_ID` in the Vercel project; without it, iOS Safari and Android browsers without an injected wallet cannot connect.
+- Config creation and token launch are separate operations. This release does not provide one atomic Config + token + first-buy transaction.
+- The launch and Config Builder paths support concentrated migration mode only (`migrationMode: 0`). Compounding and unknown migration modes are rejected.
+- Config Builder supports WETH-quoted concentrated templates only. It blocks affected Config #6, test-observation Config #10 and the known blocked Config hash.
+- ALC and ARL transactions use explicit direct-wallet execution. Aggregation-router and native-route execution are not implemented.
+- Final fill and migration are separate, user-reviewed transactions; the app does not automate the full lifecycle or provide an automated migration-recovery workflow.
+- LP position creation, adding/removing/rebalancing liquidity, vesting administration and AFS fee-split vault administration are not implemented. LP fee claims require the user to supply the position-manager NFT token ID and pool; automatic wallet NFT discovery is not included.
+- Launch discovery scans only the most recent 100,000 blocks. It is not a complete network-wide token directory or analytics index.
+- Wallet connection supports injected EIP-1193 providers and Reown WalletConnect. Mobile WalletConnect requires a project ID from Reown Cloud configured as `VITE_WALLETCONNECT_PROJECT_ID` in the Vercel project; without it, iOS Safari and Android browsers without an injected wallet cannot connect.
 
-Do not describe those excluded capabilities as live. Use a dedicated GIWA Sepolia test wallet, review every Config and transaction, and verify the live deployment before the competition post.
+Do not describe excluded capabilities as live. Use a dedicated GIWA Sepolia test wallet, review every Config and transaction, and verify the live deployment before the competition post.
 
 ## SDK and deployment
 
@@ -113,20 +122,20 @@ Private keys are never requested or stored. Wallet account and chain changes are
 
 ## Current boundaries
 
-- **Config inspection and token + pre-graduation curve creation use the documented SDK flow.** Wallet signing is performed by the connected EIP-1193 provider.
-- Token Studio and Launch Preview display the full SDK Config, curve segments and key recipient identities. The app automatically blocks non-WETH quote assets, non-zero `migrationBaseThreshold`, non-positive quote threshold/total supply, affected Configs, disabled Configs and non-concentrated migration modes. These gates reflect the current GIWA guide; they do not prove the entire graduation lifecycle is live.
-- The final wallet request still requires an independent user review of the remaining sale-plus-graduation budget, fee recipients, LP allocation, permanent locks and vesting. This attestation is not an automated economic-readiness proof.
+- **Config inspection and token + pre-graduation curve creation use the documented SDK flow.** Config Builder is a separate on-chain Config transaction; wallet signing is performed by the connected EIP-1193 provider.
+- Token Studio and Launch Preview display the full SDK Config, curve segments and key recipient identities. The launch path blocks unsupported quote assets, non-zero `migrationBaseThreshold`, non-positive quote threshold/total supply, affected or disabled Configs, and non-concentrated migration modes.
+- The final token-launch review still requires the user to inspect the remaining sale-plus-graduation budget, fee recipients, LP allocation, permanent locks and vesting. This attestation is not an automated economic-readiness proof.
 - **Config #6 is blocked** for new launches even when enabled. An enabled Config is not automatically economically safe.
-- The optional supply note is display-only and does not set supply. buildCreateAmmoraV4Launch does not take it; immutable Config economics govern the launch.
+- The optional supply note is display-only and does not set supply. `buildCreateAmmoraV4Launch` does not take it; immutable Config economics govern the launch.
 - Token description is stored in the local draft. Publish it in the JSON document referenced by the metadata URI.
-- Liquidity Lab shows Config data returned by the SDK. It does not fabricate balances, reserves, LP positions, quotes or estimated amounts.
+- Liquidity Lab shows Config data returned by the SDK. It does not fabricate balances, reserves, LP positions, quotes or estimated amounts; live pool operations are handled separately in Launchpad after a curve is migrated.
 - Config Vault stores browser-local drafts only; it does not create on-chain Configs.
 - Activity records this browser's launch submissions only, not complete wallet history or a network-wide index.
-- **This is not yet an end-to-end launchpad.** ALC swap quotes/trading, final fill, graduation/migration and recovery, ARL pool/LP position operations, Creator/Partner/LP claims, on-chain Config authoring and network analytics are not enabled in this release. The official Ammora launchpad guide describes these additional lifecycle stages; do not present this build as implementing them.
+- Launchpad actions are separate wallet transactions and depend on the selected curve/pool state, supported Config policy, account permissions, balances and successful network receipts. The interface does not guarantee that an arbitrary curve can be traded or migrated.
 
 ## Vercel
 
-Production: https://ammora-blueprint.vercel.app
+Production: https://blueprint-ammora.vercel.app
 
 The dashboard links to the official Ammora launchpad guide and public SDK example repository for reviewers. This repository is an independent community build and does not claim official Ammora endorsement or distribute competition SBTs.
 
