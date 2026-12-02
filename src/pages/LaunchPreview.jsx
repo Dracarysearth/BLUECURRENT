@@ -26,7 +26,7 @@ function resultTitle(status) {
   return labels[status] || 'Transaction status';
 }
 
-export default function LaunchPreview({ preview, walletAddress, walletChainId, onNavigate, onSimulate, onExecute, busy, error, result }) {
+export default function LaunchPreview({ preview, walletAddress, walletChainId, onNavigate, onConnect, onSimulate, onExecute, busy, error, result }) {
   const [confirmed, setConfirmed] = useState(false);
   const [qualificationConfirmed, setQualificationConfirmed] = useState(false);
 
@@ -93,13 +93,13 @@ export default function LaunchPreview({ preview, walletAddress, walletChainId, o
           </Panel>
           <Panel eyebrow="TRANSACTION / BUILT BY SDK" title="Transaction Details">
             <div className="target-card">
-              <div><small>Contract target</small><strong className="mono">{preview.factory}</strong></div>
-              <div><small>Native value</small><strong className="mono">{String(value)} wei</strong></div>
-              <div><small>Transaction data size</small><strong className="mono">{formatBytes(data)} bytes</strong></div>
-              <div><small>Token approvals</small><strong>This call does not include an ERC-20 approval</strong></div>
-              <div><small>Prepared at snapshot</small><strong className="mono">Block {preview.blockNumber}</strong></div>
+              <div><small>Contract Target</small><strong className="mono">{preview.factory}</strong></div>
+              <div><small>Native Value</small><strong className="mono">{String(value)} wei</strong></div>
+              <div><small>Transaction Data Size</small><strong className="mono">{formatBytes(data)} bytes</strong></div>
+              <div><small>Token Approvals</small><strong>This call does not include an ERC-20 approval</strong></div>
+              <div><small>Prepared at Snapshot</small><strong className="mono">Block {preview.blockNumber}</strong></div>
             </div>
-            <details className="raw-details"><summary>Inspect SDK Transaction Payload <Icon name="chevron" size={15} /></summary><pre>{JSON.stringify({ to: preview.factory, data, value: String(value) }, null, 2)}</pre></details>
+            <details className="raw-details"><summary>Inspect the SDK Transaction Payload <Icon name="chevron" size={15} /></summary><pre>{JSON.stringify({ to: preview.factory, data, value: String(value) }, null, 2)}</pre></details>
           </Panel>
           <Panel eyebrow="POLICY / IMMUTABLE CONFIG" title="Config Identity">
             <div className="readout-line"><span>Config ID</span><strong>#{preview.configId}</strong></div>
@@ -123,14 +123,14 @@ export default function LaunchPreview({ preview, walletAddress, walletChainId, o
             <div className="readout-line"><span>Explorer Source Checks</span><strong>{preview.deploymentVerification?.explorer?.length ?? '—'} addresses checked separately</strong></div>
             <div className="readout-line"><span>Runtime Snapshot</span><strong className="mono">Block {preview.deploymentVerification?.blockNumber ?? preview.blockNumber} · {preview.deploymentVerification?.slot ?? 'auto-route'}</strong></div>
             <details className="raw-details">
-              <summary>Inspect the complete SDK Config <Icon name="chevron" size={15} /></summary>
+              <summary>Inspect the Complete SDK Config <Icon name="chevron" size={15} /></summary>
               <pre>{safeJson(config)}</pre>
             </details>
             <div className="inline-success">
               The implemented pre-sign checks passed for this Config snapshot: the supported GIWA WETH quote path, migrationBaseThreshold = 0, positive total and quote thresholds, and Concentrated migration mode. These checks are repeated before signing, but they are not a full graduation-readiness certification.
             </div>
             <div className="inline-warning">
-              These checks do not prove that the full migration will succeed. Independently review the complete sale and graduation budget, quote-token decimals, partner and creator recipients, fee schedule, liquidity allocation, permanent locks and vesting. This application does not calculate all destination-liquidity economics or execute final fills, graduation, migration or pool claims.
+              These checks do not prove that the full migration will succeed. Independently review the complete sale and graduation budget, quote-token decimals, partner and creator recipients, fee schedule, liquidity allocation, permanent locks and vesting. This review does not calculate all destination-liquidity economics. Final fill, migration, pool swaps and fee claims are separate transactions in the Launchpad workspace.
             </div>
           </Panel>
         </div>
@@ -145,9 +145,9 @@ export default function LaunchPreview({ preview, walletAddress, walletChainId, o
               <div className="checklist-item"><Status tone={rightNetwork ? 'success' : 'warning'}>{rightNetwork ? 'Ready' : 'Required'}</Status><span>Wallet network is {rightNetwork ? 'GIWA Sepolia' : 'not GIWA Sepolia'}.</span></div>
               <div className="checklist-item"><Status tone={preview.simulation === 'passed' ? 'success' : 'warning'}>{preview.simulation === 'passed' ? 'Passed' : 'Required'}</Status><span>The same SDK-generated transaction was simulated on a public RPC.</span></div>
             </div>
-            {!walletAddress && <Button block onClick={() => onNavigate('dashboard')} variant="secondary">Connect Your Wallet</Button>}
+            {!walletAddress && <Button block onClick={onConnect} variant="secondary" icon="wallet">Connect Your Wallet</Button>}
             {walletAddress && !rightNetwork && <div className="inline-warning">Switch your wallet to GIWA Sepolia before continuing.</div>}
-            {error && <div className="inline-error">{error}</div>}
+            {error && <div className="inline-error" role="alert">{error}</div>}
             <Button block variant="secondary" onClick={onSimulate} disabled={!walletAddress || !rightNetwork || busy || submitted} icon="shield">{busy ? 'Checking…' : 'Run Simulation'}</Button>
             <label className="confirmation-check">
               <input type="checkbox" checked={qualificationConfirmed} disabled={submitted} onChange={(event) => setQualificationConfirmed(event.target.checked)} />
@@ -157,8 +157,10 @@ export default function LaunchPreview({ preview, walletAddress, walletChainId, o
               <input type="checkbox" checked={confirmed} disabled={submitted} onChange={(event) => setConfirmed(event.target.checked)} />
               <span>I have reviewed the Config hash, contract address, transaction value, token details and connected creator address. I am ready to review the transaction in my wallet.</span>
             </label>
-            <Button block onClick={onExecute} disabled={!canSign} icon="wallet">{submitted ? 'Submitted — View Activity' : busy ? 'Preparing…'  : 'Review in Wallet'}</Button>
-            <p className="fine-print">This release creates the token and its pre-graduation curve only. It does not support swaps, final fills, graduation or migration, ARL pool trades, LP claims, or creator and partner fee claims. Your wallet displays the transaction for final approval. This application never requests or stores private keys. Do not submit again while an earlier transaction is pending or awaiting reconciliation.</p>
+            {submitted
+              ? <Button block onClick={() => onNavigate('activity')} icon="activity">View Activity</Button>
+              : <Button block onClick={onExecute} disabled={!canSign} icon="wallet">{busy ? 'Preparing…' : 'Review in Wallet'}</Button>}
+            <p className="fine-print">This transaction creates the token and its pre-graduation curve only. Trading, final fill, migration, ARL pool swaps and fee claims are separate wallet transactions in the Launchpad workspace, available after the launch is confirmed. Your wallet displays the transaction for final approval. This application never requests or stores private keys. Do not submit again while an earlier transaction is pending or awaiting reconciliation.</p>
             <p className="fine-print"><a href="https://docs.ammora.org/guides/launchpad" target="_blank" rel="noreferrer">Read the Official Ammora SDK Launchpad Guide</a></p>
           </Panel>
         </aside>
