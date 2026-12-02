@@ -3,9 +3,11 @@ import { ammoraChain, deployment } from './ammora.js';
 
 let activeProvider = null;
 let userDisconnected = false;
+let walletConnectProvider = null;
 let walletConnectProviderPromise = null;
 const walletConnectProjectId = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID?.trim();
 const rpcUrl = ammoraChain.rpcUrls.default.http[0];
+const fallbackAppUrl = 'https://blueprint-ammora.vercel.app';
 
 async function getWalletConnectProvider() {
   if (!walletConnectProjectId) {
@@ -14,30 +16,33 @@ async function getWalletConnectProvider() {
   if (!walletConnectProviderPromise) {
     walletConnectProviderPromise = (async () => {
       const { EthereumProvider } = await import('@walletconnect/ethereum-provider');
+      const appUrl = typeof window !== 'undefined' ? window.location.origin : fallbackAppUrl;
       const provider = await EthereumProvider.init({
         projectId: walletConnectProjectId,
         optionalChains: [deployment.chain.id],
         showQrModal: true,
         rpcMap: { [deployment.chain.id]: rpcUrl },
-        methods: ['eth_sendTransaction', 'personal_sign', 'eth_sign', 'eth_signTypedData', 'eth_signTypedData_v4'],
+        // Only request what the app uses. Blind-signing methods such as eth_sign are never needed.
+        methods: ['eth_sendTransaction'],
         events: ['chainChanged', 'accountsChanged'],
         metadata: {
-          name: 'AMMORA BLUEPRINT',
-          description: 'Independent Ammora V4 launch workspace',
-          url: typeof window !== 'undefined' ? window.location.origin : 'https://ammora-blueprint.vercel.app',
-          icons: [typeof window !== 'undefined' ? window.location.origin + '/favicon.svg' : 'https://ammora-blueprint.vercel.app/favicon.svg'],
+          name: 'BLUEPRINT',
+          description: 'Independent Ammora V4 launch workspace for GIWA Sepolia',
+          url: appUrl,
+          icons: [appUrl + '/favicon.svg'],
         },
       });
+      walletConnectProvider = provider;
       return provider;
     })().catch((error) => {
       walletConnectProviderPromise = null;
       throw error;
     });
   }
-  activeProvider = await walletConnectProviderPromise;
-  return activeProvider;
+  return walletConnectProviderPromise;
 }
 
+/** The EIP-1193 provider the app should use: the connected WalletConnect session, else an injected wallet. */
 export function getInjectedProvider() {
   if (typeof window === 'undefined') return null;
   return activeProvider || window.ethereum || null;
@@ -50,6 +55,11 @@ export async function readWalletSnapshot() {
     provider = await getWalletConnectProvider();
   }
   if (!provider) return { address: null, chainId: null };
+  if (provider === walletConnectProvider) {
+    // A WalletConnect provider without a session cannot answer account requests yet.
+    if (!provider.session) return { address: null, chainId: null };
+    activeProvider = provider;
+  }
   const [accounts, chainHex] = await Promise.all([
     provider.request({ method: 'eth_accounts' }),
     provider.request({ method: 'eth_chainId' }),
@@ -64,10 +74,10 @@ export async function connectWallet() {
   userDisconnected = false;
   let provider = getInjectedProvider();
   if (!provider) provider = await getWalletConnectProvider();
-  activeProvider = provider;
   if (typeof provider.connect === 'function' && !provider.session) {
     await provider.connect();
   }
+  activeProvider = provider;
   const accounts = await provider.request({ method: 'eth_requestAccounts' });
   const snapshot = await readWalletSnapshot();
   if (!Array.isArray(accounts) || !accounts[0] || !snapshot.address) {
@@ -103,6 +113,7 @@ export async function switchToGiwaSepolia() {
   } catch (error) {
     if (error?.code !== 4902) throw error;
     if (!rpcUrl) throw new Error('The selected SDK deployment does not publish an RPC URL for wallet setup.');
+    const explorerBase = deployment.chain.blockExplorers?.default?.url || deployment.chain.explorers?.default?.url;
     await provider.request({
       method: 'wallet_addEthereumChain',
       params: [{
@@ -110,6 +121,7 @@ export async function switchToGiwaSepolia() {
         chainName: deployment.chain.name,
         nativeCurrency: deployment.chain.nativeCurrency,
         rpcUrls: [rpcUrl],
+        ...(explorerBase ? { blockExplorerUrls: [explorerBase] } : {}),
       }],
     });
   }
@@ -117,5 +129,7 @@ export async function switchToGiwaSepolia() {
 }
 
 export function shortAddress(address) {
-  return address ? address.slice(0, 6) + '…' + address.slice(-4) : 'Not connected';
+  return typeof address === 'string' && address.length > 10
+    ? address.slice(0, 6) + '…' + address.slice(-4)
+    : (address || 'Not connected');
 }
