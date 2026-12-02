@@ -3,12 +3,19 @@ const KEYS = {
   activity: 'ammora-blueprint:activity:v1',
 };
 
-function read(key, fallback) {
+// Stored collections are always arrays of objects. Anything else (corrupt JSON,
+// a manually edited value, data from another app) falls back to an empty list so
+// the UI never crashes on `.map` / `.some`.
+function readList(key) {
   try {
     const raw = window.localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+      : [];
   } catch {
-    return fallback;
+    return [];
   }
 }
 
@@ -21,8 +28,8 @@ function write(key, value) {
   }
 }
 
-export const loadDrafts = () => read(KEYS.drafts, []);
-export const loadActivity = () => read(KEYS.activity, []);
+export const loadDrafts = () => readList(KEYS.drafts);
+export const loadActivity = () => readList(KEYS.activity);
 export const persistDrafts = (items) => write(KEYS.drafts, items);
 export const persistActivity = (items) => write(KEYS.activity, items);
 
