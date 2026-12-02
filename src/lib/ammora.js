@@ -18,6 +18,7 @@ import {
   isAddress,
 } from 'viem';
 import runtimePinSnapshot from './runtime-pins.giwa.json';
+import { isPositiveIntegerString, isValidTokenSymbol, validateMetadataUri } from './validation.js';
 
 export const CHAIN_ID = 91342;
 export const deployment = giwaSepoliaAutoRouteDeployment;
@@ -230,7 +231,7 @@ async function verifyV4Core(publicClient, blockNumber) {
 
 export async function inspectLaunchConfig(configIdInput) {
   const raw = String(configIdInput ?? '').trim();
-  if (!/^[1-9]\d*$/.test(raw)) {
+  if (!isPositiveIntegerString(raw)) {
     throw new Error('Enter a positive integer Config ID. The app will not choose one automatically.');
   }
   const configId = BigInt(raw);
@@ -297,7 +298,7 @@ function validateTokenFields(form, configReview) {
   if (String(form.name ?? '').trim().length < 2) {
     throw new Error('Token name must contain at least 2 characters.');
   }
-  if (!/^[A-Za-z0-9]{2,12}$/.test(String(form.symbol ?? '').trim())) {
+  if (!isValidTokenSymbol(form.symbol)) {
     throw new Error('Token symbol must be 2–12 letters or numbers.');
   }
   const supplyText = String(form.totalSupply ?? '').trim();
@@ -310,34 +311,18 @@ function validateTokenFields(form, configReview) {
   if (Number(form.decimals) !== Number(configReview.entry.config.tokenDecimals)) {
     throw new Error('Token decimals must match the immutable Config (' + configReview.entry.config.tokenDecimals + ').');
   }
-  const metadataURI = String(form.metadataURI ?? '').trim();
-  if (metadataURI.length > 2048 || /\\s/.test(metadataURI)) {
-    throw new Error('Metadata URI must be a valid URI no longer than 2048 characters, without whitespace.');
-  }
-  try {
-    if (/^https:\/\//i.test(metadataURI)) {
-      const parsed = new URL(metadataURI);
-      if (!parsed.hostname || parsed.username || parsed.password) throw new Error('invalid HTTPS host or credentials');
-    } else if (/^ipfs:\/\//i.test(metadataURI)) {
-      if (!metadataURI.slice(7).split(/[?#]/)[0]) throw new Error('missing IPFS content identifier');
-    } else if (/^ar:\/\//i.test(metadataURI)) {
-      if (!metadataURI.slice(5).split(/[?#]/)[0]) throw new Error('missing Arweave transaction identifier');
-    } else {
-      throw new Error('unsupported URI scheme');
-    }
-  } catch {
-    throw new Error('Metadata URI must contain a valid HTTPS URL, IPFS content identifier or Arweave transaction identifier.');
-  }
+  validateMetadataUri(form.metadataURI);
 }
 
 function buildLaunchTransaction(form, configReview) {
   validateTokenFields(form, configReview);
   const entry = configReview.entry;
+  const metadataURI = validateMetadataUri(form.metadataURI);
   const transaction = buildCreateAmmoraV4Launch({
     name: String(form.name).trim(),
     symbol: String(form.symbol).trim(),
-    metadataURI: String(form.metadataURI).trim(),
-    creatorMetadataURI: String(form.metadataURI).trim(),
+    metadataURI,
+    creatorMetadataURI: metadataURI,
     tokenDecimals: Number(form.decimals),
   }, BigInt(configReview.configId), entry.config.poolCreationFee);
 
@@ -387,7 +372,14 @@ export async function simulateLaunchPreview(preview, account) {
   return { status: 'passed', blockNumber: preview.blockNumber };
 }
 
-export async function executeLaunch(preview, account, onSubmitted) {
+/**
+ * Re-verifies the Config, then asks the connected wallet to sign the SDK-built launch call.
+ *
+ * `provider` must be the EIP-1193 provider the user actually connected (injected wallet or
+ * WalletConnect session). It falls back to `window.ethereum` only when none is supplied, so
+ * mobile WalletConnect sessions are signed by the correct wallet.
+ */
+export async function executeLaunch(preview, account, onSubmitted, provider) {
   if (!account || !isAddress(account)) {
     throw new Error('Connect the creator wallet before signing.');
   }
@@ -408,17 +400,17 @@ export async function executeLaunch(preview, account, onSubmitted) {
     blockNumber: BigInt(freshReview.blockNumber),
   });
 
-  const provider = typeof window !== 'undefined' ? window.ethereum : null;
-  if (!provider) throw new Error('MetaMask provider is unavailable.');
+  const walletProvider = provider ?? (typeof window !== 'undefined' ? window.ethereum : null);
+  if (!walletProvider) throw new Error('No wallet provider is available. Reconnect your wallet and try again.');
 
   // Re-check the live provider immediately before opening the wallet prompt.
-  // React state can be stale if the user changed accounts or networks in MetaMask.
-  const liveChainHex = await provider.request({ method: 'eth_chainId' });
+  // React state can be stale if the user changed accounts or networks in the wallet.
+  const liveChainHex = await walletProvider.request({ method: 'eth_chainId' });
   const liveChainId = Number.parseInt(liveChainHex, 16);
   if (liveChainId !== CHAIN_ID) {
     throw new Error('The connected wallet changed network. Switch back to GIWA Sepolia (91342) and review the transaction again.');
   }
-  const liveAccounts = await provider.request({ method: 'eth_accounts' });
+  const liveAccounts = await walletProvider.request({ method: 'eth_accounts' });
   if (!Array.isArray(liveAccounts) || !liveAccounts.some(
     (candidate) => typeof candidate === 'string' && candidate.toLowerCase() === account.toLowerCase(),
   )) {
@@ -427,7 +419,7 @@ export async function executeLaunch(preview, account, onSubmitted) {
 
   const walletClient = createWalletClient({
     chain: ammoraChain,
-    transport: custom(provider),
+    transport: custom(walletProvider),
   });
   const hash = await walletClient.sendTransaction({
     account,
