@@ -1,13 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Shell from './components/Shell.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import TokenStudio from './pages/TokenStudio.jsx';
-import LiquidityLab from './pages/LiquidityLab.jsx';
 import Launchpad from './pages/Launchpad.jsx';
 import LaunchPreview from './pages/LaunchPreview.jsx';
 import ConfigVault from './pages/ConfigVault.jsx';
 import Activity from './pages/Activity.jsx';
 import {
+  CHAIN_ID,
   executeLaunch,
   explorerUrl,
   inspectLaunchConfig,
@@ -25,6 +25,9 @@ import {
   persistDrafts,
   upsertDraft,
 } from './lib/storage.js';
+
+const MAX_STORED_ACTIVITIES = 200;
+const TOAST_DURATION_MS = 6000;
 
 const blankForm = {
   name: '',
@@ -55,6 +58,25 @@ export default function App() {
   const [previewError, setPreviewError] = useState('');
   const [toast, setToast] = useState('');
   const [activityStorageWarning, setActivityStorageWarning] = useState(false);
+  const toastTimer = useRef(null);
+
+  const notify = useCallback((message) => {
+    setToast(message);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(''), TOAST_DURATION_MS);
+  }, []);
+
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+
+  // Each page is a separate screen, so start at the top after navigating (matters on phones).
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [page]);
+
+  // The Activity Log is documented as this browser's transaction journal, so keep it persisted.
+  useEffect(() => {
+    setActivityStorageWarning(!persistActivity(activities.slice(0, MAX_STORED_ACTIVITIES)));
+  }, [activities]);
 
   useEffect(() => {
     let mounted = true;
@@ -103,7 +125,7 @@ export default function App() {
       const snapshot = await connectWallet();
       setWalletAddress(snapshot.address);
       setWalletChainId(snapshot.chainId);
-      notify(snapshot.chainId === 91342 ? 'Wallet connected to GIWA Sepolia.' : 'Wallet connected. Switch to GIWA Sepolia to use launch tools.');
+      notify(snapshot.chainId === CHAIN_ID ? 'Wallet connected to GIWA Sepolia.' : 'Wallet connected. Switch to GIWA Sepolia to use launch tools.');
     } catch (error) {
       notify(error?.shortMessage || error?.message || 'Wallet connection failed.');
     }
@@ -121,7 +143,7 @@ export default function App() {
       const snapshot = await switchToGiwaSepolia();
       setWalletAddress(snapshot.address);
       setWalletChainId(snapshot.chainId);
-      notify(snapshot.chainId === 91342 ? 'GIWA Sepolia selected.' : 'Network switch was not confirmed.');
+      notify(snapshot.chainId === CHAIN_ID ? 'GIWA Sepolia selected.' : 'Network switch was not confirmed.');
     } catch (error) {
       notify(error?.shortMessage || error?.message || 'Network switch failed.');
     }
@@ -142,6 +164,12 @@ export default function App() {
       setVerificationBusy(false);
     }
   };
+
+  const onInvalidatePreview = useCallback(() => {
+    setPendingLaunch(null);
+    setDeployResult(null);
+    setPreviewError('');
+  }, []);
 
   const onInspectConfig = async () => {
     onInvalidatePreview();
@@ -216,12 +244,6 @@ export default function App() {
     notify('Local draft deleted.');
   };
 
-  const onInvalidatePreview = useCallback(() => {
-    setPendingLaunch(null);
-    setDeployResult(null);
-    setPreviewError('');
-  }, []);
-
   const onPreview = () => {
     try {
       setStudioError('');
@@ -246,7 +268,7 @@ export default function App() {
         provider.request({ method: 'eth_accounts' }),
       ]);
       const liveChainId = Number.parseInt(chainHex, 16);
-      if (liveChainId !== 91342) throw new Error('The active wallet is no longer on GIWA Sepolia (91342). Switch networks and inspect the Config again.');
+      if (liveChainId !== CHAIN_ID) throw new Error('The active wallet is no longer on GIWA Sepolia (' + CHAIN_ID + '). Switch networks and inspect the Config again.');
       if (!Array.isArray(accounts) || !accounts.some((address) => address.toLowerCase() === walletAddress?.toLowerCase())) {
         throw new Error('The active wallet account changed. Reconnect and prepare a new transaction.');
       }
@@ -287,7 +309,7 @@ export default function App() {
         };
         setActivities((current) => [record, ...current.filter((item) => item.txHash !== submission.hash)]);
         notify('Transaction submitted. Waiting for canonical receipt…');
-      });
+      }, getInjectedProvider());
       updateActivity(result.hash, {
         status: result.status,
         blockNumber: result.blockNumber,
@@ -345,7 +367,7 @@ export default function App() {
 
   const walletNotice = useMemo(() => {
     if (!walletAddress) return 'Testnet only · Connect your wallet to inspect an on-chain Config and prepare a transaction.';
-    if (walletChainId !== 91342) return 'The wallet is connected to chain ' + walletChainId + '. Switch to GIWA Sepolia (91342) before simulating or signing.';
+    if (walletChainId !== CHAIN_ID) return 'The wallet is connected to chain ' + walletChainId + '. Switch to GIWA Sepolia (' + CHAIN_ID + ') before simulating or signing.';
     return 'Connected to GIWA Sepolia · Local drafts are not on-chain Configs. Review the selected Config before preparing a launch.';
   }, [walletAddress, walletChainId]);
 
@@ -366,7 +388,7 @@ export default function App() {
     case 'preview':
       content = <LaunchPreview
         preview={pendingLaunch} walletAddress={walletAddress} walletChainId={walletChainId}
-        onNavigate={setPage} onSimulate={onSimulate} onExecute={onExecute}
+        onNavigate={setPage} onConnect={onConnect} onSimulate={onSimulate} onExecute={onExecute}
         busy={busy} error={previewError} result={deployResult}
       />;
       break;
