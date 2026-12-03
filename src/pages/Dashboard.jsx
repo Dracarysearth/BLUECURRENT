@@ -1,6 +1,7 @@
 import React from 'react';
 import { Panel, SectionTitle, StatCard, Status, Button, EmptyState } from '../components/Primitives.jsx';
 import Icon from '../components/Icons.jsx';
+import { CHAIN_ID } from '../lib/ammora.js';
 import { shortAddress } from '../lib/wallet.js';
 
 function timeLabel(value) {
@@ -39,7 +40,7 @@ export default function Dashboard({
         </div>
         <div className="blueprint-art" aria-hidden="true">
           <div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit orbit-three" />
-          <div className="blueprint-core"><span className="core-top">BLUEPRINT</span><strong>BP</strong><span className="core-bottom">V4 / 91342</span></div>
+          <div className="blueprint-core"><span className="core-top">BLUEPRINT</span><strong>BP</strong><span className="core-bottom">V4 / {CHAIN_ID}</span></div>
           <span className="art-node node-a" /><span className="art-node node-b" /><span className="art-node node-c" />
           <span className="art-label art-label-a">CONFIG / V4</span><span className="art-label art-label-b">EXECUTION LAYER</span>
         </div>
@@ -47,7 +48,7 @@ export default function Dashboard({
 
       <div className="stat-grid">
         <StatCard label="Saved Drafts" value={drafts.length} detail="Stored in this browser" icon="vault" tone="blue" />
-        <StatCard label="Connected Wallet" value={walletAddress ? shortAddress(walletAddress) : 'Not connected'} detail={walletAddress ? 'Wallet account detected' : 'Connect Your Wallet to Continue'} icon="wallet" tone="cyan" />
+        <StatCard label="Connected Wallet" value={walletAddress ? shortAddress(walletAddress) : 'Not connected'} detail={walletAddress ? 'Wallet account detected' : 'Connect your wallet to continue'} icon="wallet" tone="cyan" />
         <StatCard label="Launch Transactions" value={activities.length} detail={confirmed + ' confirmed'} icon="activity" tone="green" />
         <StatCard label="Selected Config" value={configReview ? '#' + configReview.configId : '—'} detail={configReview ? 'Inspected at block ' + configReview.blockNumber : 'No on-chain Config inspected'} icon="shield" tone="amber" />
       </div>
@@ -57,7 +58,7 @@ export default function Dashboard({
           <span>SDK VERSION</span><strong>0.3.9</strong><small>Exact dependency pin</small>
         </div>
         <div className="protocol-fact">
-          <span>NETWORK</span><strong>GIWA Sepolia</strong><small>Chain ID 91342</small>
+          <span>NETWORK</span><strong>GIWA Sepolia</strong><small>Chain ID {CHAIN_ID}</small>
         </div>
         <div className="protocol-fact">
           <span>DEPLOYMENT</span><strong>Auto-route V4</strong><small>Deployment selected by the SDK</small>
@@ -90,7 +91,7 @@ export default function Dashboard({
           </article>
           <article className="execution-step is-limited">
             <span className="execution-number">04</span>
-            <div><strong>Trading & Post-Launch Tools</strong><small>State-gated ALC/ARL swaps, final fill, migration and fee claims</small></div>
+            <div><strong>Trading &amp; Post-Launch Tools</strong><small>State-gated ALC/ARL swaps, final fill, migration and fee claims</small></div>
             <span className="execution-state">SCOPED</span>
           </article>
         </div>
@@ -106,7 +107,7 @@ export default function Dashboard({
             </button>
             <button className="workflow-row" onClick={() => onNavigate('liquidity')}>
               <span className="workflow-icon"><Icon name="liquidity" /></span>
-              <span className="workflow-text"><strong>Configuration Policy</strong><small>Review the selected Config's migration model, quote asset and liquidity rules.</small></span>
+              <span className="workflow-text"><strong>Launchpad &amp; Config Policy</strong><small>Use the curve terminal, review a Config's migration model, quote asset and liquidity rules, or build a new Config.</small></span>
               <Icon name="arrow" size={17} />
             </button>
             <button className="workflow-row" onClick={() => onNavigate('vault')}>
@@ -120,16 +121,16 @@ export default function Dashboard({
         <Panel className="network-panel" eyebrow="CONNECTION" title="Network & Wallet">
           <div className="network-readout">
             <div className="network-emblem"><span /></div>
-            <div><strong>GIWA Sepolia</strong><small>Ammora V4 Deployment Selected by the SDK</small></div>
+            <div><strong>GIWA Sepolia</strong><small>Ammora V4 deployment selected by the SDK</small></div>
             <Status tone={verified ? 'success' : deploymentStatus?.status === 'error' ? 'warning' : 'neutral'}>
               {verified ? 'Runtime verified' : deploymentStatus?.status === 'error' ? 'Check incomplete' : 'Not verified'}
             </Status>
           </div>
-          <div className="readout-line"><span>Chain ID</span><strong className="mono">91342</strong></div>
+          <div className="readout-line"><span>Chain ID</span><strong className="mono">{CHAIN_ID}</strong></div>
           <div className="readout-line"><span>Wallet</span><strong className="mono">{walletAddress ? shortAddress(walletAddress) : 'Not connected'}</strong></div>
-          <div className="readout-line"><span>Wallet network</span><strong>{walletChainId ? (walletChainId === 91342 ? 'GIWA Sepolia' : 'Chain ' + walletChainId) : 'Unknown'}</strong></div>
-          <div className="readout-line"><span>Runtime contracts</span><strong>{verified ? deploymentStatus.runtimeContractsVerified + ' Verified' : 'Not Checked'}</strong></div>
-          <div className="readout-line"><span>Explorer source checks</span><strong>{verified ? deploymentStatus.explorer.length + ' addresses Verified' : 'Not Checked'}</strong></div>
+          <div className="readout-line"><span>Wallet network</span><strong>{walletChainId ? (walletChainId === CHAIN_ID ? 'GIWA Sepolia' : 'Chain ' + walletChainId) : 'Unknown'}</strong></div>
+          <div className="readout-line"><span>Runtime contracts</span><strong>{verified ? deploymentStatus.runtimeContractsVerified + ' verified' : 'Not checked'}</strong></div>
+          <div className="readout-line"><span>Explorer source checks</span><strong>{verified ? deploymentStatus.explorer.length + ' addresses verified' : 'Not checked'}</strong></div>
           {deploymentStatus?.status === 'error' && <div className="inline-warning">{deploymentStatus.message}</div>}
           {verified && <div className="verification-foot">Verified at confirmed block <span className="mono">{deploymentStatus.blockNumber}</span> · slot <span className="mono">{deploymentStatus.slot}</span></div>}
           <Button block variant="secondary" onClick={onVerifyDeployment} disabled={verificationBusy} icon="shield">
