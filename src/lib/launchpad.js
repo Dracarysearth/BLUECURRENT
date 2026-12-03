@@ -36,6 +36,7 @@ import {
 } from 'viem';
 import { getPublicClient, CHAIN_ID, ammoraChain, deployment } from './ammora.js';
 import { createConnectedWalletClient, getInjectedProvider } from './wallet.js';
+import { isPositiveIntegerString } from './validation.js';
 
 const launch = giwaSepoliaAutoRouteDeployment.contracts.launch;
 const core = {
@@ -131,7 +132,7 @@ async function readConfigTemplate(templateId) {
 
 export async function previewNewConfig({ templateId, saleSupplyText, quoteThresholdText, owner }) {
   assertAddress(owner, 'Config owner');
-  if (!/^[1-9]\d*$/.test(String(templateId))) throw new Error('Enter a positive template Config ID.');
+  if (!isPositiveIntegerString(templateId)) throw new Error('Enter a positive template Config ID.');
   const { client, blockNumber, template } = await readConfigTemplate(templateId);
   const quoteDecimals = await client.readContract({
     address: template.config.quoteToken, abi: erc20Abi, functionName: 'decimals', blockNumber,
@@ -795,7 +796,7 @@ export async function claimFeeVault(tokenAddress, account) {
 export async function claimConcentratedPositionFees(poolAddress, tokenIdText, account) {
   assertAddress(poolAddress, 'ARL pool');
   assertAddress(account, 'Connected wallet');
-  if (!/^[1-9]\\d*$/.test(String(tokenIdText))) throw new Error('Enter the manager NFT token ID as a positive integer.');
+  if (!isPositiveIntegerString(tokenIdText)) throw new Error('Enter the manager NFT token ID as a positive integer.');
   const tokenId = BigInt(tokenIdText);
   await assertLiveWallet(account);
   const client = getPublicClient();
