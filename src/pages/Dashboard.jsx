@@ -47,24 +47,24 @@ export default function Dashboard({
       </section>
 
       <div className="stat-grid">
-        <StatCard label="Saved Drafts" value={drafts.length} detail="Stored in this browser" icon="vault" tone="blue" />
-        <StatCard label="Connected Wallet" value={walletAddress ? shortAddress(walletAddress) : 'Not connected'} detail={walletAddress ? 'Wallet account detected' : 'Connect your wallet to continue'} icon="wallet" tone="cyan" />
-        <StatCard label="Launch Transactions" value={activities.length} detail={confirmed + ' confirmed'} icon="activity" tone="green" />
-        <StatCard label="Selected Config" value={configReview ? '#' + configReview.configId : '—'} detail={configReview ? 'Inspected at block ' + configReview.blockNumber : 'No on-chain Config inspected'} icon="shield" tone="amber" />
+        <StatCard label="Saved Drafts" value={drafts.length} detail="Stored in This Browser" icon="vault" tone="blue" />
+        <StatCard label="Connected Wallet" value={walletAddress ? shortAddress(walletAddress) : 'Not Connected'} detail={walletAddress ? 'Wallet Account Detected' : 'Connect Your Wallet to Continue'} icon="wallet" tone="cyan" />
+        <StatCard label="Launch Transactions" value={activities.length} detail={confirmed + ' Confirmed'} icon="activity" tone="green" />
+        <StatCard label="Selected Config" value={configReview ? '#' + configReview.configId : '—'} detail={configReview ? 'Inspected at Block ' + configReview.blockNumber : 'No On-Chain Config Inspected'} icon="shield" tone="amber" />
       </div>
 
       <section className="protocol-ribbon" aria-label="Protocol and deployment profile">
         <div className="protocol-fact">
-          <span>SDK VERSION</span><strong>0.3.9</strong><small>Exact dependency pin</small>
+          <span>SDK VERSION</span><strong>0.3.9</strong><small>Exact Dependency Pin</small>
         </div>
         <div className="protocol-fact">
           <span>NETWORK</span><strong>GIWA Sepolia</strong><small>Chain ID {CHAIN_ID}</small>
         </div>
         <div className="protocol-fact">
-          <span>DEPLOYMENT</span><strong>Auto-route V4</strong><small>Deployment selected by the SDK</small>
+          <span>DEPLOYMENT</span><strong>Auto-Route V4</strong><small>Deployment Selected by the SDK</small>
         </div>
         <div className="protocol-fact">
-          <span>APPROVAL</span><strong>Wallet-controlled</strong><small>You approve every transaction</small>
+          <span>APPROVAL</span><strong>Wallet-Controlled</strong><small>You Approve Every Transaction</small>
         </div>
       </section>
 
@@ -76,22 +76,22 @@ export default function Dashboard({
         <div className="execution-steps">
           <article className="execution-step is-live">
             <span className="execution-number">01</span>
-            <div><strong>Inspect the Config</strong><small>Registry, V4 core and deployment checks</small></div>
+            <div><strong>Inspect the Config</strong><small>Registry, V4 Core and Deployment Checks</small></div>
             <span className="execution-state">LIVE</span>
           </article>
           <article className="execution-step is-live">
             <span className="execution-number">02</span>
-            <div><strong>Build and Simulate</strong><small>Transaction data built at a confirmed block</small></div>
+            <div><strong>Build and Simulate</strong><small>Transaction Data Built at a Confirmed Block</small></div>
             <span className="execution-state">LIVE</span>
           </article>
           <article className="execution-step is-live">
             <span className="execution-number">03</span>
-            <div><strong>Approve and Verify</strong><small>Wallet signature and canonical receipt</small></div>
+            <div><strong>Approve and Verify</strong><small>Wallet Signature and Canonical Receipt</small></div>
             <span className="execution-state">LIVE</span>
           </article>
           <article className="execution-step is-limited">
             <span className="execution-number">04</span>
-            <div><strong>Trading &amp; Post-Launch Tools</strong><small>State-gated ALC/ARL swaps, final fill, migration and fee claims</small></div>
+            <div><strong>Trading &amp; Post-Launch Tools</strong><small>State-Gated ALC/ARL Swaps, Final Fill, Migration and Fee Claims</small></div>
             <span className="execution-state">SCOPED</span>
           </article>
         </div>
@@ -118,23 +118,23 @@ export default function Dashboard({
           </div>
         </Panel>
 
-        <Panel className="network-panel" eyebrow="CONNECTION" title="Network & Wallet">
+        <Panel className="network-panel" eyebrow="CONNECTION" title="Network &amp; Wallet">
           <div className="network-readout">
             <div className="network-emblem"><span /></div>
-            <div><strong>GIWA Sepolia</strong><small>Ammora V4 deployment selected by the SDK</small></div>
+            <div><strong>GIWA Sepolia</strong><small>Ammora V4 Deployment Selected by the SDK</small></div>
             <Status tone={verified ? 'success' : deploymentStatus?.status === 'error' ? 'warning' : 'neutral'}>
-              {verified ? 'Runtime verified' : deploymentStatus?.status === 'error' ? 'Check incomplete' : 'Not verified'}
+              {verified ? 'Runtime Verified' : deploymentStatus?.status === 'error' ? 'Check Incomplete' : 'Not Verified'}
             </Status>
           </div>
           <div className="readout-line"><span>Chain ID</span><strong className="mono">{CHAIN_ID}</strong></div>
-          <div className="readout-line"><span>Wallet</span><strong className="mono">{walletAddress ? shortAddress(walletAddress) : 'Not connected'}</strong></div>
-          <div className="readout-line"><span>Wallet network</span><strong>{walletChainId ? (walletChainId === CHAIN_ID ? 'GIWA Sepolia' : 'Chain ' + walletChainId) : 'Unknown'}</strong></div>
-          <div className="readout-line"><span>Runtime contracts</span><strong>{verified ? deploymentStatus.runtimeContractsVerified + ' verified' : 'Not checked'}</strong></div>
-          <div className="readout-line"><span>Explorer source checks</span><strong>{verified ? deploymentStatus.explorer.length + ' addresses verified' : 'Not checked'}</strong></div>
+          <div className="readout-line"><span>Wallet</span><strong className="mono">{walletAddress ? shortAddress(walletAddress) : 'Not Connected'}</strong></div>
+          <div className="readout-line"><span>Wallet Network</span><strong>{walletChainId ? (walletChainId === CHAIN_ID ? 'GIWA Sepolia' : 'Chain ' + walletChainId) : 'Unknown'}</strong></div>
+          <div className="readout-line"><span>Runtime Contracts</span><strong>{verified ? deploymentStatus.runtimeContractsVerified + ' Verified' : 'Not Checked'}</strong></div>
+          <div className="readout-line"><span>Explorer Source Checks</span><strong>{verified ? deploymentStatus.explorer.length + ' Addresses Verified' : 'Not Checked'}</strong></div>
           {deploymentStatus?.status === 'error' && <div className="inline-warning">{deploymentStatus.message}</div>}
           {verified && <div className="verification-foot">Verified at confirmed block <span className="mono">{deploymentStatus.blockNumber}</span> · slot <span className="mono">{deploymentStatus.slot}</span></div>}
           <Button block variant="secondary" onClick={onVerifyDeployment} disabled={verificationBusy} icon="shield">
-            {verificationBusy ? 'Verifying deployment…' : verified ? 'Run Verification Again' : 'Verify Deployment'}
+            {verificationBusy ? 'Verifying Deployment…' : verified ? 'Run Verification Again' : 'Verify Deployment'}
           </Button>
         </Panel>
       </div>
@@ -153,7 +153,7 @@ export default function Dashboard({
             </ul>
           </div>
           <div>
-            <Status tone="warning">Not in this release</Status>
+            <Status tone="warning">Not in This Release</Status>
             <ul>
               <li>Atomic Config + token + first-buy creation</li>
               <li>Compounding or unknown migration modes</li>
@@ -166,21 +166,21 @@ export default function Dashboard({
         <div className="integrity-note"><Icon name="shield" size={16} /><span>“Auto-route” is the SDK deployment-profile name, not an aggregation-router executor. Token creation uses the V4 Launch Factory; curve swaps, final fill, migration, ARL swaps and fee claims are separate direct-wallet actions. Aggregation-router and native-route execution are not implemented. Read the <a href="https://docs.ammora.org/guides/launchpad" target="_blank" rel="noreferrer">official launchpad lifecycle guide</a> for the full protocol lifecycle.</span></div>
       </Panel>
 
-      <Panel eyebrow="FOR REVIEWERS & BUILDERS" title="Technical References" action={<Status tone="success">Public source</Status>}>
+      <Panel eyebrow="FOR REVIEWERS & BUILDERS" title="Technical References" action={<Status tone="success">Public Source</Status>}>
         <div className="resource-grid">
           <a className="resource-card" href="https://docs.ammora.org/guides/launchpad" target="_blank" rel="noreferrer">
             <span className="resource-icon"><Icon name="book" size={18} /></span>
-            <span className="resource-copy"><strong>Official Launchpad Guide</strong><small>SDK workflow, Config policy and lifecycle boundaries</small></span>
+            <span className="resource-copy"><strong>Official Launchpad Guide</strong><small>SDK Workflow, Config Policy and Lifecycle Boundaries</small></span>
             <Icon name="external" size={15} />
           </a>
           <a className="resource-card" href="https://github.com/AmmoraLabs/ammora-examples" target="_blank" rel="noreferrer">
             <span className="resource-icon"><Icon name="code" size={18} /></span>
-            <span className="resource-copy"><strong>Official SDK Examples</strong><small>Reference implementations for SDK 0.3.9</small></span>
+            <span className="resource-copy"><strong>Official SDK Examples</strong><small>Reference Implementations for SDK 0.3.9</small></span>
             <Icon name="external" size={15} />
           </a>
           <a className="resource-card" href="https://github.com/Dracarysearth/BLUECURRENT" target="_blank" rel="noreferrer">
             <span className="resource-icon"><Icon name="github" size={18} /></span>
-            <span className="resource-copy"><strong>Project Source Code</strong><small>Independent build · Vite · React · viem</small></span>
+            <span className="resource-copy"><strong>Project Source Code</strong><small>Independent Build · Vite · React · viem</small></span>
             <Icon name="external" size={15} />
           </a>
         </div>
@@ -194,12 +194,12 @@ export default function Dashboard({
               <div className="activity-row" key={item.id}>
                 <span className="activity-icon"><Icon name="token" size={16} /></span>
                 <div className="activity-main">
-                  <strong>{item.tokenName || 'Token launch'} <small>{item.tokenSymbol ? '(' + item.tokenSymbol + ')' : ''}</small></strong>
-                  <span className="mono">{item.txHash ? shortAddress(item.txHash) : 'No transaction hash'}</span>
+                  <strong>{item.tokenName || 'Token Launch'} <small>{item.tokenSymbol ? '(' + item.tokenSymbol + ')' : ''}</small></strong>
+                  <span className="mono">{item.txHash ? shortAddress(item.txHash) : 'No Transaction Hash'}</span>
                 </div>
                 <span className="activity-time">{timeLabel(item.createdAt)}</span>
                 <Status tone={item.status === 'confirmed' ? 'success' : item.status === 'failed' ? 'danger' : 'warning'}>
-                  {item.status === 'confirmed' ? 'Confirmed' : item.status === 'failed' ? 'Reverted' : item.status === 'confirmed_unreconciled' ? 'Receipt needs review' : 'Pending'}
+                  {item.status === 'confirmed' ? 'Confirmed' : item.status === 'failed' ? 'Reverted' : item.status === 'confirmed_unreconciled' ? 'Receipt Needs Review' : 'Pending'}
                 </Status>
               </div>
             ))}
