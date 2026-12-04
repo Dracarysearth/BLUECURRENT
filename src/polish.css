@@ -185,3 +185,106 @@ html { scrollbar-color: #2a516f #0a1624; scrollbar-width: thin; }
     grid-column: 1;
   }
 }
+
+
+/* ---------- Token Studio layout: page-scoped, explicit grid ---------- */
+.token-studio-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  grid-auto-flow: row;
+  align-items: stretch;
+  gap: 22px !important;
+  width: 100%;
+  min-width: 0;
+}
+
+.token-studio-grid > .token-studio-info-panel,
+.token-studio-grid > .token-studio-preview-panel {
+  box-sizing: border-box;
+  display: block;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  margin: 0;
+  justify-self: stretch;
+  align-self: stretch;
+}
+
+.token-studio-grid > .token-studio-info-panel { grid-column: 1; }
+.token-studio-grid > .token-studio-preview-panel { grid-column: 2; }
+
+.token-studio-form-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 17px 16px !important;
+  width: 100%;
+  min-width: 0;
+}
+
+.token-studio-form-grid > .token-studio-field {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: stretch;
+  gap: 8px !important;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.token-studio-form-grid > .token-studio-field--full {
+  grid-column: 1 / -1 !important;
+}
+
+.token-studio-form-grid .field-label,
+.token-studio-form-grid .field-hint,
+.token-studio-form-grid .field-error {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.token-studio-form-grid .field input,
+.token-studio-form-grid .field select,
+.token-studio-form-grid .field textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100%;
+}
+
+.token-studio-preview-panel .token-preview-card {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.token-studio-grid > .studio-grid-full {
+  grid-column: 1 / -1 !important;
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 1099px) {
+  .token-studio-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 18px !important;
+  }
+
+  .token-studio-grid > .token-studio-info-panel,
+  .token-studio-grid > .token-studio-preview-panel {
+    grid-column: 1 !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .token-studio-form-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 16px !important;
+  }
+
+  .token-studio-form-grid > .token-studio-field--full {
+    grid-column: 1 !important;
+  }
+}
