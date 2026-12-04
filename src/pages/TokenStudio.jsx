@@ -30,7 +30,7 @@ export default function TokenStudio({
 
   return (
     <div className="page-stack">
-      <SectionTitle kicker="TOKEN SETUP / 02" title="Token Studio" description="Prepare your token details, inspect a live V4 Config and review the exact settings that will govern the launch." right={<Status tone={usable ? 'success' : 'neutral'}>{usable ? 'Config Verified' : 'Review Required'}</Status>} />
+      <SectionTitle kicker="TOKEN SETUP / 02" title="Token Studio" description="Prepare your token details, inspect a live V4 Config and review the exact settings that will govern the launch." right={<Status tone={usable ? 'success' : 'neutral'}>{usable ? 'Config Checked' : 'Review Required'}</Status>} />
 
       <div className="studio-layout studio-layout--balanced">
         <div className="page-stack">
@@ -54,7 +54,7 @@ export default function TokenStudio({
                 <textarea value={form.description} onChange={(event) => update('description', event.target.value)} placeholder="Describe the token, its purpose and the community behind it." rows={3} maxLength={500} />
               </Field>
               <Field label="Metadata URI" className="field-full" hint="Use an HTTPS, IPFS or Arweave URI. Host the metadata document separately before launching.">
-                <input value={form.metadataURI} onChange={(event) => update('metadataURI', event.target.value)} placeholder="ipfs://... or https://..." />
+                <input value={form.metadataURI} onChange={(event) => update('metadataURI', event.target.value)} placeholder="ipfs://… or https://…" />
               </Field>
             </div>
           </Panel>
@@ -66,8 +66,8 @@ export default function TokenStudio({
               </Field>
               <Button onClick={onInspectConfig} disabled={busy || !form.configId} icon="shield">{busy ? 'Inspecting…' : 'Inspect Config'}</Button>
             </div>
-            {error && <div className="inline-error"><Icon name="shield" size={16} />{error}</div>}
-            {notice && <div className="inline-success"><Icon name="check" size={16} />{notice}</div>}
+            {error && <div className="inline-error" role="alert"><Icon name="shield" size={16} />{error}</div>}
+            {notice && <div className="inline-success" role="status"><Icon name="check" size={16} />{notice}</div>}
             {matched && (
               <div className="config-inspection">
                 <div className="config-inspection-top">
@@ -83,7 +83,7 @@ export default function TokenStudio({
                 <div className="inspection-foot"><Icon name="shield" size={15} />V4 core, runtime bytecode and Factory implementation identities were checked against the SDK's 12-confirmation snapshot. Explorer source verification was checked separately for those addresses. The documented WETH quote-asset and zero base-threshold checks also passed. These checks do not certify the full ALC-to-ARL lifecycle or fee-claim flows.</div>
               </div>
             )}
-            {Number(form.configId) === 6 && <div className="inline-error"><Icon name="shield" size={16} />Config #6 is affected and blocked for new launches on this GIWA registry.</div>}
+            {Number(form.configId) === 6 && <div className="inline-error" role="alert"><Icon name="shield" size={16} />Config #6 is affected and blocked for new launches on this GIWA registry.</div>}
           </Panel>
 
           {matched && (
@@ -96,7 +96,7 @@ export default function TokenStudio({
                 <div><small>Migration Model</small><strong>{Number(config.migrationMode) === 0 ? 'Concentrated (0)' : 'Unsupported by this workspace'}</strong></div>
                 <div><small>Token Decimals</small><strong>{raw(config.tokenDecimals)}</strong></div>
                 <div><small>Migration Quote Threshold</small><strong className="mono">{raw(config.migrationQuoteThreshold)}</strong></div>
-                <div><small>Migration base threshold</small><strong className="mono">{raw(config.migrationBaseThreshold)}</strong></div>
+                <div><small>Migration Base Threshold</small><strong className="mono">{raw(config.migrationBaseThreshold)}</strong></div>
                 <div><small>Cliff Fee</small><strong>{raw(config.cliffFeeBps)} bps</strong></div>
                 <div><small>Creator Share (Non-Protocol)</small><strong>{raw(config.creatorShareOfNonProtocolBps)} bps</strong></div>
                 <div><small>Migration Quote Fee</small><strong>{raw(config.migrationQuoteFeeBps)} bps</strong></div>
