@@ -1,0 +1,148 @@
+/*
+ * Visual polish that loads after index.css and responsive-fixes.css:
+ *   1. Balanced two-column desktop layouts
+ *   2. Animated brand mark, wordmark and hero artwork
+ *   3. Page-enter and hover motion
+ * Every animation is disabled for people who prefer reduced motion.
+ */
+
+/* ---------- 1. Balanced columns ---------- */
+
+/* Token Studio: every row holds two cards of the same width, and the cards in a row share one height. */
+.studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: stretch;
+}
+.studio-grid > * { min-width: 0; margin: 0; }
+.studio-grid > .studio-grid-full { grid-column: 1 / -1; }
+@media (min-width: 1100px) {
+  .studio-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Transaction Review, Dashboard and Launchpad policy: equal columns from 1180px up. */
+@media (min-width: 1180px) {
+  .studio-layout.studio-layout--balanced,
+  .review-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 24px !important;
+    align-items: start;
+  }
+  .dashboard-grid,
+  .liquidity-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 20px !important;
+    align-items: stretch;
+  }
+  .transaction-detail-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+
+/* Small laptops and tablets in landscape: stack the main column and place the side cards in a balanced pair below. */
+@media (min-width: 901px) and (max-width: 1179px) {
+  .review-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 20px !important;
+  }
+  .review-grid > aside {
+    position: static !important;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+  .dashboard-grid,
+  .liquidity-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 18px !important;
+    align-items: stretch;
+  }
+}
+
+/* ---------- 2. Animated brand ---------- */
+
+.brand-mark span {
+  transform-origin: bottom;
+  animation: bp-bar 2.6s ease-in-out infinite;
+}
+.brand-mark span:nth-child(2) { animation-delay: .35s; }
+.brand-mark span:nth-child(3) { animation-delay: .7s; }
+
+.brand-mark { animation: bp-mark-glow 3.4s ease-in-out infinite; }
+
+.brand-copy strong {
+  background: linear-gradient(90deg, #eaf6ff 0%, #8fdcff 45%, #eaf6ff 90%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: bp-wordmark 7s linear infinite;
+}
+
+.network-orb,
+.footer-dot,
+.hero-tag-dot { animation: bp-dot 2.6s ease-in-out infinite; }
+
+/* Hero artwork: the orbits turn slowly (the independent `rotate` property composes with the existing transforms). */
+.orbit-one { animation: bp-rotate 46s linear infinite; }
+.orbit-two { animation: bp-rotate 62s linear infinite reverse; }
+.orbit-three { animation: bp-rotate 80s linear infinite; }
+.art-node { animation: bp-node 3.2s ease-in-out infinite; }
+.art-node.node-b { animation-delay: .9s; }
+.art-node.node-c { animation-delay: 1.8s; }
+.blueprint-core { animation: bp-core-glow 4s ease-in-out infinite; }
+
+/* ---------- 3. Page and hover motion ---------- */
+
+.page-stack > * { animation: bp-rise .5s cubic-bezier(.2, .7, .2, 1) both; }
+.page-stack > *:nth-child(2) { animation-delay: .05s; }
+.page-stack > *:nth-child(3) { animation-delay: .1s; }
+.page-stack > *:nth-child(4) { animation-delay: .15s; }
+.page-stack > *:nth-child(5) { animation-delay: .2s; }
+.page-stack > *:nth-child(n + 6) { animation-delay: .25s; }
+
+.resource-card,
+.workflow-row,
+.stat-card {
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
+}
+@media (hover: hover) {
+  .resource-card:hover,
+  .workflow-row:hover,
+  .stat-card:hover { transform: translateY(-2px); }
+}
+
+/* ---------- Finishing touches ---------- */
+
+:focus-visible { outline: 2px solid #66d5ff; outline-offset: 2px; }
+::selection { background: rgba(102, 213, 255, .28); color: #fff; }
+html { scrollbar-color: #2a516f #0a1624; scrollbar-width: thin; }
+
+/* ---------- Keyframes ---------- */
+
+@keyframes bp-bar { 0%, 100% { scale: 1 .62; } 50% { scale: 1 1; } }
+@keyframes bp-mark-glow {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(105, 204, 255, .35), 0 0 12px rgba(60, 160, 255, .18); }
+  50% { box-shadow: 0 0 0 1px rgba(105, 204, 255, .6), 0 0 26px rgba(60, 160, 255, .42); }
+}
+@keyframes bp-wordmark { 0% { background-position: 0% 0; } 100% { background-position: -220% 0; } }
+@keyframes bp-dot { 0%, 100% { opacity: .55; scale: .86; } 50% { opacity: 1; scale: 1.08; } }
+@keyframes bp-rotate { to { rotate: 360deg; } }
+@keyframes bp-node { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@keyframes bp-core-glow {
+  0%, 100% { filter: drop-shadow(0 0 8px rgba(80, 180, 255, .25)); }
+  50% { filter: drop-shadow(0 0 22px rgba(80, 180, 255, .55)); }
+}
+@keyframes bp-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-mark, .brand-mark span, .brand-copy strong, .network-orb, .footer-dot, .hero-tag-dot,
+  .orbit-one, .orbit-two, .orbit-three, .art-node, .blueprint-core, .page-stack > * {
+    animation: none !important;
+  }
+  .brand-copy strong { -webkit-text-fill-color: #eaf6ff; color: #eaf6ff; background: none; }
+  .resource-card:hover, .workflow-row:hover, .stat-card:hover { transform: none; }
+}

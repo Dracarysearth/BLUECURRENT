@@ -7,3 +7,7 @@ dist/
 *.local
 .vscode/
 .idea/
+
+# Generated at build time by scripts/generate-og-image.mjs
+public/og-image.png
+public/apple-touch-icon.png

@@ -4,10 +4,17 @@
       <stop offset="0" stop-color="#66d5ff"/>
       <stop offset="1" stop-color="#287fcb"/>
     </linearGradient>
+    <style>
+      .core { animation: core-pulse 3s ease-in-out infinite; }
+      .ring { animation: ring-glow 3s ease-in-out infinite; }
+      @keyframes core-pulse { 0%, 100% { opacity: .18; } 50% { opacity: .5; } }
+      @keyframes ring-glow { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .core, .ring { animation: none; } }
+    </style>
   </defs>
   <rect width="64" height="64" rx="16" fill="#07111f"/>
-  <path d="M32 8 51 18v28L32 56 13 46V18L32 8Z" fill="none" stroke="url(#g)" stroke-width="2"/>
+  <path class="ring" d="M32 8 51 18v28L32 56 13 46V18L32 8Z" fill="none" stroke="url(#g)" stroke-width="2"/>
   <path d="m20 23 12 6 12-6M32 29v17" fill="none" stroke="#73d9ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="m32 17 8 4.2v9.6L32 35l-8-4.2v-9.6L32 17Z" fill="url(#g)" opacity=".25"/>
+  <path class="core" d="m32 17 8 4.2v9.6L32 35l-8-4.2v-9.6L32 17Z" fill="url(#g)" opacity=".25"/>
   <text x="32" y="43" text-anchor="middle" fill="#e8f8ff" font-family="Arial,sans-serif" font-size="17" font-weight="800">BP</text>
 </svg>

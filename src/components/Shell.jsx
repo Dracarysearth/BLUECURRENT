@@ -20,7 +20,7 @@ export default function Shell({
   const correctNetwork = walletChainId === CHAIN_ID;
   return (
     <div className="app-shell">
-      <a className="skip-link" href="#main-content">Skip to Main Content</a>
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <aside className="sidebar">
         <button className="brand-lockup" onClick={() => onNavigate('dashboard')} aria-label="Go to Dashboard">
           <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
@@ -49,7 +49,7 @@ export default function Shell({
         </div>
       </aside>
 
-      <main className="main-column" id="main-content" tabIndex="-1">
+      <main className="main-column">
         <header className="topbar">
           <button className="mobile-brand-lockup" onClick={() => onNavigate('dashboard')} aria-label="Go to Dashboard"><span className="brand-mark" aria-hidden="true"><span /><span /><span /></span><span className="brand-copy"><strong>BLUEPRINT</strong><small>GIWA V4 WORKSPACE</small></span></button>
           <div className="breadcrumb"><span>BLUEPRINT</span><b>/</b><strong>{navigation.find((item) => item.id === page)?.label || 'Workspace'}</strong></div>
@@ -67,7 +67,7 @@ export default function Shell({
           </div>
         </header>
         {notice && <div className="notice-banner"><Icon name="shield" size={16} /><span>{notice}</span></div>}
-        <div className="page-content">{children}</div>
+        <div className="page-content" id="main-content" tabIndex="-1">{children}</div>
         <footer className="main-footer">
           <span>BLUEPRINT <b>·</b> INDEPENDENT COMMUNITY BUILD</span>
           <span>GIWA Sepolia · Chain {CHAIN_ID}</span>

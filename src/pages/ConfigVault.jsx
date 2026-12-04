@@ -28,7 +28,7 @@ export default function ConfigVault({ drafts, onEdit, onDelete, onCreate }) {
                 <div className="vault-card-meta"><span>SYMBOL</span><b>{draft.symbol || '—'}</b><span>V4 CONFIG ID</span><b>{draft.configId || 'Not selected'}</b><span>LAST UPDATED</span><b>{date(draft.updatedAt || draft.createdAt)}</b></div>
                 <div className="vault-card-actions">
                   <Button variant="secondary" onClick={() => onEdit(draft)}>Open Draft</Button>
-                  <button className="icon-button danger-hover" onClick={() => onDelete(draft.id)} aria-label={'Delete ' + draft.name}><Icon name="close" size={17} /></button>
+                  <button className="icon-button danger-hover" onClick={() => onDelete(draft.id)} aria-label={'Delete ' + (draft.name || 'Untitled Token')}><Icon name="close" size={17} /></button>
                 </div>
               </article>
             ))}

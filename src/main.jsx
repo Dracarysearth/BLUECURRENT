@@ -4,6 +4,7 @@ import App from './App.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import './index.css';
 import './responsive-fixes.css';
+import './polish.css';
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
