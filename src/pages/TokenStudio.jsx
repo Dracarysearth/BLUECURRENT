@@ -33,33 +33,33 @@ export default function TokenStudio({
       <SectionTitle kicker="TOKEN SETUP / 02" title="Token Studio" description="Prepare your token details, inspect a live V4 Config and review the exact settings that will govern the launch." right={<Status tone={usable ? 'success' : 'neutral'}>{usable ? 'Config Checked' : 'Review Required'}</Status>} />
 
       {/* Each row holds two cards of equal width and equal height. */}
-      <div className="studio-grid">
-        <Panel eyebrow="01 / TOKEN DETAILS" title="Token Information">
-          <div className="form-grid">
-            <Field label="Token Name">
+      <div className="studio-grid token-studio-grid">
+        <Panel className="token-studio-info-panel" eyebrow="01 / TOKEN DETAILS" title="Token Information">
+          <div className="form-grid token-studio-form-grid">
+            <Field className="token-studio-field" label="Token Name">
               <input value={form.name} onChange={(event) => update('name', event.target.value)} placeholder="e.g. Example Token" maxLength={64} />
             </Field>
-            <Field label="Token Symbol" hint="2–12 alphanumeric characters">
+            <Field className="token-studio-field" label="Token Symbol" hint="2–12 alphanumeric characters">
               <input value={form.symbol} onChange={(event) => update('symbol', event.target.value.toUpperCase())} placeholder="e.g. BLUE" maxLength={12} />
             </Field>
-            <Field label="Supply Planning Note" hint="For your reference only. This value is not sent on-chain; the selected immutable Config determines the launch supply.">
+            <Field className="token-studio-field" label="Supply Planning Note" hint="For your reference only. This value is not sent on-chain; the selected immutable Config determines the launch supply.">
               <input value={form.totalSupply} onChange={(event) => update('totalSupply', event.target.value)} inputMode="decimal" placeholder="1000000000" />
             </Field>
-            <Field label="Token Decimals" hint={config ? 'Selected Config requires ' + config.tokenDecimals : 'Inspect a Config to confirm the required decimals'}>
+            <Field className="token-studio-field" label="Token Decimals" hint={config ? 'Selected Config requires ' + config.tokenDecimals : 'Inspect a Config to confirm the required decimals'}>
               <select value={form.decimals} onChange={(event) => update('decimals', event.target.value)}>
                 <option value="6">6 Decimals</option><option value="7">7 Decimals</option><option value="8">8 Decimals</option><option value="9">9 Decimals</option>
               </select>
             </Field>
-            <Field label="Project Description" className="field-full" hint="Saved in this browser's draft. Publish the final description in the metadata document referenced by the URI.">
+            <Field label="Project Description" className="token-studio-field token-studio-field--full field-full" hint="Saved in this browser's draft. Publish the final description in the metadata document referenced by the URI.">
               <textarea value={form.description} onChange={(event) => update('description', event.target.value)} placeholder="Describe the token, its purpose and the community behind it." rows={3} maxLength={500} />
             </Field>
-            <Field label="Metadata URI" className="field-full" hint="Use an HTTPS, IPFS or Arweave URI. Host the metadata document separately before launching.">
+            <Field label="Metadata URI" className="token-studio-field token-studio-field--full field-full" hint="Use an HTTPS, IPFS or Arweave URI. Host the metadata document separately before launching.">
               <input value={form.metadataURI} onChange={(event) => update('metadataURI', event.target.value)} placeholder="ipfs://… or https://…" />
             </Field>
           </div>
         </Panel>
 
-        <Panel className="token-card-panel" eyebrow="LIVE PREVIEW" title="Token Preview">
+        <Panel className="token-card-panel token-studio-preview-panel" eyebrow="LIVE PREVIEW" title="Token Preview">
           <div className="token-preview-card">
             <div className="token-preview-top"><span className="token-chip">TOKEN / V4</span><span className="preview-glow" /></div>
             <div className="token-monogram">{(form.symbol || 'AB').slice(0, 2).toUpperCase()}</div>
