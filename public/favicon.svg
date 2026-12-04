@@ -6,9 +6,9 @@
     </linearGradient>
     <style>
       .core { animation: core-pulse 3s ease-in-out infinite; }
-      .ring { stroke-dasharray: 200; animation: ring-draw 4s ease-in-out infinite; }
+      .ring { animation: ring-glow 3s ease-in-out infinite; }
       @keyframes core-pulse { 0%, 100% { opacity: .18; } 50% { opacity: .5; } }
-      @keyframes ring-draw { 0% { stroke-dashoffset: 200; } 55%, 100% { stroke-dashoffset: 0; } }
+      @keyframes ring-glow { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
       @media (prefers-reduced-motion: reduce) { .core, .ring { animation: none; } }
     </style>
   </defs>

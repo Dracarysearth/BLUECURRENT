@@ -6,26 +6,57 @@
     <meta name="theme-color" content="#070e18" />
     <meta name="color-scheme" content="dark" />
     <meta name="application-name" content="BLUEPRINT" />
+    <meta name="apple-mobile-web-app-title" content="BLUEPRINT" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="format-detection" content="telephone=no" />
     <meta name="description" content="Independent BLUEPRINT workbench on GIWA Sepolia, built with the Ammora SDK for V4 Config inspection, token launches, curve trading and state-gated migration and pool tools." />
     <meta name="robots" content="index,follow" />
     <link rel="canonical" href="https://blueprint-ammora.vercel.app/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="BLUEPRINT" />
-    <meta property="og:title" content="BLUEPRINT — GIWA Sepolia V4 workbench" />
+    <meta property="og:title" content="BLUEPRINT — GIWA Sepolia V4 Workbench" />
     <meta property="og:description" content="Inspect V4 Config policy, create tokens, trade eligible curves and use state-gated migration and pool tools on GIWA Sepolia." />
     <meta property="og:url" content="https://blueprint-ammora.vercel.app/" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content="https://blueprint-ammora.vercel.app/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="BLUEPRINT: Design. Configure. Deploy. An independent Ammora SDK workbench for GIWA Sepolia." />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="https://blueprint-ammora.vercel.app/" />
-    <meta name="twitter:title" content="BLUEPRINT — GIWA Sepolia V4 workbench" />
+    <meta name="twitter:title" content="BLUEPRINT — GIWA Sepolia V4 Workbench" />
     <meta name="twitter:description" content="An independent BLUEPRINT workbench for GIWA Sepolia with Ammora SDK-based Config, token launch, curve and post-launch tools." />
+    <meta name="twitter:image" content="https://blueprint-ammora.vercel.app/og-image.png" />
+    <meta name="twitter:image:alt" content="BLUEPRINT: Design. Configure. Deploy. An independent Ammora SDK workbench for GIWA Sepolia." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>BLUEPRINT — GIWA Sepolia V4 Workbench</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;650;700;800&display=swap" rel="stylesheet" />
+    <style>
+      /* Loading screen shown until the application mounts. React replaces the contents of #root. */
+      html, body { margin: 0; background: #070e18; }
+      .boot { min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 20px; color: #eaf6ff; font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      .boot-mark { box-sizing: border-box; display: flex; align-items: flex-end; gap: 5px; width: 58px; height: 58px; padding: 13px 12px; border: 1px solid rgba(105, 204, 255, .55); border-radius: 17px; background: linear-gradient(160deg, #14385c, #0a1a2e); box-shadow: 0 0 36px rgba(60, 160, 255, .28); }
+      .boot-mark i { flex: 1; border-radius: 3px; background: linear-gradient(#b9f4ff, #2f86f0); transform-origin: bottom; animation: boot-bar 1.2s ease-in-out infinite; }
+      .boot-mark i:nth-child(1) { height: 45%; }
+      .boot-mark i:nth-child(2) { height: 100%; animation-delay: .15s; }
+      .boot-mark i:nth-child(3) { height: 70%; animation-delay: .3s; }
+      .boot-word { padding-left: .32em; font-size: 14px; font-weight: 800; letter-spacing: .32em; }
+      @keyframes boot-bar { 0%, 100% { transform: scaleY(.55); } 50% { transform: scaleY(1); } }
+      @media (prefers-reduced-motion: reduce) { .boot-mark i { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" role="status" aria-label="Loading BLUEPRINT">
+        <span class="boot-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="boot-word">BLUEPRINT</span>
+      </div>
+    </div>
+    <noscript>BLUEPRINT needs JavaScript to run. Please enable it in your browser settings.</noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
