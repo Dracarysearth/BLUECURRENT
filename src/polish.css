@@ -146,3 +146,42 @@ html { scrollbar-color: #2a516f #0a1624; scrollbar-width: thin; }
   .brand-copy strong { -webkit-text-fill-color: #eaf6ff; color: #eaf6ff; background: none; }
   .resource-card:hover, .workflow-row:hover, .stat-card:hover { transform: none; }
 }
+
+
+/* ---------- Token Studio: enforce a true 50/50 card grid ---------- */
+/* Keep the two primary panels exactly equal at desktop widths. The
+   single-column breakpoint prevents narrow laptops/tablets from squeezing
+   the form and preview into uneven-looking columns. */
+@media (min-width: 1100px) {
+  .studio-grid.studio-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    grid-auto-flow: row;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .studio-grid.studio-grid > .panel:not(.studio-grid-full) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    justify-self: stretch;
+  }
+
+  .studio-grid.studio-grid > .studio-grid-full {
+    grid-column: 1 / -1 !important;
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 1099px) {
+  .studio-grid.studio-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .studio-grid.studio-grid > .studio-grid-full {
+    grid-column: 1;
+  }
+}
