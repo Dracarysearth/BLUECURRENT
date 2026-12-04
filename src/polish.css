@@ -8,7 +8,20 @@
 
 /* ---------- 1. Balanced columns ---------- */
 
-/* Wide screens and laptops: the two columns are the same width, and side-by-side cards share a row height. */
+/* Token Studio: every row holds two cards of the same width, and the cards in a row share one height. */
+.studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: stretch;
+}
+.studio-grid > * { min-width: 0; margin: 0; }
+.studio-grid > .studio-grid-full { grid-column: 1 / -1; }
+@media (min-width: 1100px) {
+  .studio-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Transaction Review, Dashboard and Launchpad policy: equal columns from 1180px up. */
 @media (min-width: 1180px) {
   .studio-layout.studio-layout--balanced,
   .review-grid {
@@ -29,12 +42,10 @@
 
 /* Small laptops and tablets in landscape: stack the main column and place the side cards in a balanced pair below. */
 @media (min-width: 901px) and (max-width: 1179px) {
-  .studio-layout.studio-layout--balanced,
   .review-grid {
     grid-template-columns: minmax(0, 1fr) !important;
     gap: 20px !important;
   }
-  .studio-layout.studio-layout--balanced > aside,
   .review-grid > aside {
     position: static !important;
     display: grid;
