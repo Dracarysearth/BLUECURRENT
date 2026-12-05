@@ -352,7 +352,7 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
         <>
           <Panel eyebrow="ON-CHAIN DISCOVERY" title="Recent V4 Launches" action={<Button variant="secondary" onClick={refreshLaunches} disabled={scanning} icon="refresh">{scanning ? 'Scanning…' : 'Refresh'}</Button>}>
             <p className="panel-description">LaunchCreated events are read from the SDK-selected auto-route V4 factory. This list is limited to the most recent 100,000 blocks; it is not a global token directory.</p>
-            {scanBlock && <div className="readout-line"><span>Scanned through block</span><strong className="mono">{scanBlock}</strong></div>}
+            {scanBlock && <div className="readout-line"><span>Scanned Through Block</span><strong className="mono">{scanBlock}</strong></div>}
             {scanWarnings.length > 0 && <div className="inline-warning">{scanWarnings.length} block range(s) could not be read. The list may be incomplete; refresh after RPC recovery.</div>}
             {launches.length ? (
               <div className="launch-discovery-list">
@@ -422,7 +422,7 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
                 <div className="quote-result">
                   <span>SDK {quote.kind === 'graduation-boundary' ? 'Graduation-Boundary Quote' : 'Expected Output'} · Block {quote.blockNumber}</span>
                   <strong>{formatCurveAmount(quote.amountOut, quote.outputDecimals)} {quote.outputSymbol}</strong>
-                  <small>Input {formatCurveAmount(quote.amountIn, quote.inputDecimals)} {quote.inputSymbol} · Fee {formatCurveAmount(quote.fee, quote.inputDecimals)} {quote.inputSymbol}{quote.amountLeft > 0n ? ' · Unused input ' + formatCurveAmount(quote.amountLeft, quote.inputDecimals) + ' ' + quote.inputSymbol : ''}</small>
+                  <small>Input {formatCurveAmount(quote.amountIn, quote.inputDecimals)} {quote.inputSymbol} · Fee {formatCurveAmount(quote.fee, quote.inputDecimals)} {quote.inputSymbol}{quote.amountLeft > 0n ? ' · Unused Input ' + formatCurveAmount(quote.amountLeft, quote.inputDecimals) + ' ' + quote.inputSymbol : ''}</small>
                 </div>
               )}
               {quote?.kind === 'graduation-boundary' && (
@@ -464,7 +464,7 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
                 {poolQuote && <div className="quote-result">
                   <span>SDK Quote · Block {poolQuote.quoteBlockNumber}</span>
                   <strong>{formatCurveAmount(poolQuote.expectedAmountOut, poolQuote.outputDecimals)} {poolQuote.outputSymbol}</strong>
-                  <small>Minimum {formatCurveAmount(poolQuote.minimumAmountOut, poolQuote.outputDecimals)} {poolQuote.outputSymbol} · Approval transactions: {poolQuote.approvalCount}</small>
+                  <small>Minimum {formatCurveAmount(poolQuote.minimumAmountOut, poolQuote.outputDecimals)} {poolQuote.outputSymbol} · Approval Transactions: {poolQuote.approvalCount}</small>
                 </div>}
               </Panel>
               <Panel eyebrow="ARL POSITION MANAGEMENT" title="Claim LP Position Fees">
@@ -492,7 +492,7 @@ export default function Launchpad({ configReview, onNavigate, walletAddress, wal
               {feeClaimable && <div className="quote-result">
                 <span>FeeVault · Confirmed Block {feeClaimable.blockNumber}</span>
                 <strong>{formatCurveAmount(feeClaimable.claimable, feeClaimable.decimals)} {feeClaimable.symbol}</strong>
-                <small>Fee token {shortAddress(feeTokenAddress)} · Beneficiary {shortAddress(walletAddress)}</small>
+                <small>Fee Token {shortAddress(feeTokenAddress)} · Beneficiary {shortAddress(walletAddress)}</small>
               </div>}
             </Panel>
           )}

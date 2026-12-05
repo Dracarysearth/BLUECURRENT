@@ -6,6 +6,19 @@ function safeJson(value) {
   return JSON.stringify(value, (_key, item) => typeof item === 'bigint' ? item.toString() : item, 2);
 }
 
+const ACRONYMS = { bps: 'Bps', uri: 'URI', id: 'ID' };
+
+// Turns SDK field names such as "partnerPermanentLockedBps" into "Partner Permanent Locked Bps".
+function humanize(key) {
+  return String(key)
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => ACRONYMS[word.toLowerCase()] || word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
 export default function LiquidityLab({ configReview, onNavigate }) {
   const config = configReview?.entry?.config;
   const distribution = config?.liquidityDistribution;
@@ -22,7 +35,7 @@ export default function LiquidityLab({ configReview, onNavigate }) {
     <div className="page-stack">
       <SectionTitle
         kicker="CONFIG POLICY / 03"
-        title="Configuration Policy"
+        title="Config Policy"
         description="Review the selected Config's quote asset, migration model, fee terms, liquidity allocations and vesting rules. This screen reads Config data; it does not manage live pools or positions."
         right={<Status tone={config ? 'success' : 'neutral'}>{config ? 'Config Data Loaded' : 'No Config Selected'}</Status>}
       />
@@ -74,7 +87,7 @@ export default function LiquidityLab({ configReview, onNavigate }) {
                 <div className="quote-field-list">
                   {quoteFields.map(([key, value]) => (
                     <div className="readout-line" key={key}>
-                      <span>{key}</span>
+                      <span>{humanize(key)}</span>
                       <strong className="mono">{typeof value === 'object' ? safeJson(value) : String(value)}</strong>
                     </div>
                   ))}
@@ -98,7 +111,7 @@ export default function LiquidityLab({ configReview, onNavigate }) {
                       {Object.entries(distribution).map(([key, value]) => (
                         <div className="allocation-item" key={key}>
                           <span className="allocation-dot" />
-                          <div><strong>{key}</strong><small className="mono">{typeof value === 'object' ? 'Structured value' : String(value)}</small></div>
+                          <div><strong>{humanize(key)}</strong><small className="mono">{typeof value === 'object' ? 'Structured Value' : String(value)}</small></div>
                         </div>
                       ))}
                     </div>

@@ -365,10 +365,11 @@ export default function App() {
     }
   };
 
+  // Notices are full sentences, so they use sentence case and end with a period.
   const walletNotice = useMemo(() => {
-    if (!walletAddress) return 'Testnet only · Connect your wallet to inspect an on-chain Config and prepare a transaction.';
+    if (!walletAddress) return 'Testnet only. Connect your wallet to inspect an on-chain Config and prepare a transaction.';
     if (walletChainId !== CHAIN_ID) return 'The wallet is connected to chain ' + walletChainId + '. Switch to GIWA Sepolia (' + CHAIN_ID + ') before simulating or signing.';
-    return 'Connected to GIWA Sepolia · Local drafts are not on-chain Configs. Review the selected Config before preparing a launch.';
+    return 'Connected to GIWA Sepolia. Local drafts are not on-chain Configs. Review the selected Config before preparing a launch.';
   }, [walletAddress, walletChainId]);
 
   let content;
@@ -412,7 +413,7 @@ export default function App() {
       <Shell
         page={page} onNavigate={setPage} walletAddress={walletAddress} walletChainId={walletChainId}
         onConnect={onConnect} onDisconnect={onDisconnect} onSwitchNetwork={onSwitchNetwork}
-        notice={activityStorageWarning ? walletNotice + ' · Browser storage is unavailable; activity history may not persist on this device.' : walletNotice}
+        notice={activityStorageWarning ? walletNotice + ' Browser storage is unavailable; activity history may not persist on this device.' : walletNotice}
       >
         {content}
       </Shell>

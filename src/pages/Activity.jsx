@@ -42,7 +42,7 @@ export default function Activity({ items, onRefresh, busy, onCopy, explorerUrl }
                 <article className="transaction-card" key={item.id}>
                   <div className="transaction-icon"><Icon name="token" size={19} /></div>
                   <div className="transaction-body">
-                    <div className="transaction-title-row"><strong>{item.tokenName || 'Token launch'} <span>{item.tokenSymbol ? '$' + item.tokenSymbol : ''}</span></strong><Status tone={statusTone(item.status)}>{statusText(item.status)}</Status></div>
+                    <div className="transaction-title-row"><strong>{item.tokenName || 'Token Launch'} <span>{item.tokenSymbol ? '$' + item.tokenSymbol : ''}</span></strong><Status tone={statusTone(item.status)}>{statusText(item.status)}</Status></div>
                     <div className="transaction-detail-grid">
                       <div><small>TRANSACTION HASH</small><button className="mono text-copy" onClick={() => onCopy(item.txHash)}>{shortAddress(item.txHash)} <Icon name="copy" size={13} /></button></div>
                       <div><small>V4 CONFIG</small><strong>#{item.configId || '—'}</strong></div>
@@ -50,7 +50,7 @@ export default function Activity({ items, onRefresh, busy, onCopy, explorerUrl }
                       <div><small>SUBMITTED</small><strong>{time(item.createdAt)}</strong></div>
                     </div>
                     {item.tokenAddress && <div className="parsed-row"><span>Token <b className="mono">{item.tokenAddress}</b></span><span>Curve <b className="mono">{item.curveAddress}</b></span></div>}
-                    {item.blockNumber && <div className="receipt-block">Receipt block <b className="mono">{item.blockNumber}</b></div>}
+                    {item.blockNumber && <div className="receipt-block">Receipt Block <b className="mono">{item.blockNumber}</b></div>}
                     {item.message && <div className="inline-warning">{item.message}</div>}
                   </div>
                   <div className="transaction-actions">
