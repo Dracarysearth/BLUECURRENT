@@ -63,6 +63,15 @@ export default function LaunchPreview({ preview, walletAddress, walletChainId, o
   const submitted = Boolean(result?.hash);
   const canSign = Boolean(walletAddress && rightNetwork && preview.simulation === 'passed' && qualificationConfirmed && confirmed && !busy && !submitted);
 
+  // The wallet prompt only opens once every requirement is met, so list whatever is still missing.
+  const missing = [];
+  if (!walletAddress) missing.push('Connect your wallet.');
+  else if (!rightNetwork) missing.push('Switch your wallet to GIWA Sepolia (chain ' + CHAIN_ID + ').');
+  if (preview.simulation === 'failed') missing.push('The simulation failed. Fix the reported problem and run it again.');
+  else if (preview.simulation !== 'passed') missing.push('Run the simulation and wait until it passes.');
+  if (!qualificationConfirmed) missing.push('Tick the independent-review checkbox.');
+  if (!confirmed) missing.push('Tick the transaction-review checkbox.');
+
   return (
     <div className="page-stack">
       <SectionTitle kicker="TRANSACTION REVIEW / 04" title="Review Your Launch" description="Inspect the token details, immutable Config, contract target and simulation result before opening your wallet." right={<Status tone={preview.simulation === 'passed' ? 'success' : 'warning'}>{preview.simulation === 'passed' ? 'Simulation Passed' : 'Simulation Required'}</Status>} />
@@ -160,6 +169,13 @@ export default function LaunchPreview({ preview, walletAddress, walletChainId, o
             {submitted
               ? <Button block onClick={() => onNavigate('activity')} icon="activity">View Activity</Button>
               : <Button block onClick={onExecute} disabled={!canSign} icon="wallet">{busy ? 'Preparing…' : 'Review in Wallet'}</Button>}
+            {!submitted && !canSign && !busy && missing.length > 0 && (
+              <div className="inline-warning" role="status">
+                <strong>The wallet prompt opens only after these steps are done:</strong>
+                {missing.map((item) => <div key={item}>• {item}</div>)}
+              </div>
+            )}
+            {busy && !submitted && <div className="inline-success" role="status">Re-checking the Config on-chain before opening your wallet. This can take 10–30 seconds on the public RPC. Keep this tab open.</div>}
             <p className="fine-print">This transaction creates the token and its pre-graduation curve only. Trading, final fill, migration, ARL pool swaps and fee claims are separate wallet transactions in the Launchpad workspace, available after the launch is confirmed. Your wallet displays the transaction for final approval. This application never requests or stores private keys. Do not submit again while an earlier transaction is pending or awaiting reconciliation.</p>
             <p className="fine-print"><a href="https://docs.ammora.org/guides/launchpad" target="_blank" rel="noreferrer">Read the Official Ammora SDK Launchpad Guide</a></p>
           </Panel>
